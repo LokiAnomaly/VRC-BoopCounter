@@ -1,0 +1,48 @@
+# BoopCounter
+
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+
+A Windows app that counts avatar boops from VRChat over OSC and shows the totals in the chatbox,
+with a Windows 11 style interface that follows the system's light or dark theme.
+
+This is a clean-room rewrite, written from VRChat's public OSC protocol and the JSON file formats;
+it contains no code from the original app.
+
+## Use
+
+1. Download `BoopCounter-<version>.zip` from the Releases page and unzip it.
+   The `-small` zip needs the .NET Desktop Runtime 10 or newer; the other one needs nothing installed.
+2. To keep your counts, copy your `boop_config.json` and `boops.json` next to `BoopCounter.exe`
+   (keep a backup first).
+3. Close any other boop counter (it would use the same OSC port, 9002), turn on OSC in VRChat
+   and start `BoopCounter.exe`.
+
+Keep the app in a folder you can write to (not Program Files): it saves its files next to itself.
+`--config <file>` and `--boops <file>` choose other locations.
+
+## Build
+
+Needs Windows and the .NET 10 or 11 SDK.
+
+    build.cmd          standalone publish\BoopCounter.exe
+    build.cmd small    needs the .NET Desktop Runtime
+
+GitHub Actions (`.github/workflows/build.yml`) tests and builds every push to `main` and every pull request.
+Pushing a tag such as `v1.0.0` also creates a release with both zips:
+
+    git tag v1.0.0
+    git push origin v1.0.0
+
+## Layout
+
+    src/BoopCounter.Core       OSC codec, counting, JSON storage, UDP service (no UI)
+    src/BoopCounter.Desktop    WPF app
+    tests/BoopCounter.Tests    dependency-free tests: dotnet run --project tests/BoopCounter.Tests
+
+## License
+
+Copyright (C) 2026 the BoopCounter contributors.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License, version 3 or (at your option) any later version. It is distributed
+without any warranty. See [LICENSE](LICENSE). Not affiliated with VRChat.

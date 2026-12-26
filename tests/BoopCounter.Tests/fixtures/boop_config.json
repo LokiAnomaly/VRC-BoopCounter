@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "receive_address": "127.0.0.1",
+  "receive_port": 9002,
+  "send_address": "127.0.0.1",
+  "send_port": 9000,
+  "reset_daily_boops_at": 0,
+  "show_special_number_messages": true,
+  "seconds_to_hide_the_message_box_in": 4
+}

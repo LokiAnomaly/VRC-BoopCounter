@@ -1,0 +1,49 @@
+namespace BoopCounter.Models;
+
+/// <summary>Settings. JSON keys are snake_case and match the existing boop_config.json (version 2).</summary>
+public sealed class BoopConfig
+{
+    public int Version { get; set; } = 2;
+    public string ReceiveAddress { get; set; } = "127.0.0.1";
+    public int ReceivePort { get; set; } = 9002;
+    public string SendAddress { get; set; } = "127.0.0.1";
+    public int SendPort { get; set; } = 9000;
+
+    /// <summary>Local hour of day (0-23) at which the daily counter rolls over.</summary>
+    public int ResetDailyBoopsAt { get; set; } = 0;
+    public bool ShowSpecialNumberMessages { get; set; } = true;
+    public int SecondsToHideTheMessageBoxIn { get; set; } = 4;
+
+    // Optional extras (absent from older files; defaults apply).
+    /// <summary>Avatar parameter that goes true when the avatar is booped.</summary>
+    public string BoopParameter { get; set; } = "OSCBoop";
+
+    /// <summary>Returns human-readable problems; empty means the config is usable.</summary>
+    public IReadOnlyList<string> Validate()
+    {
+        var errors = new List<string>();
+        if (!System.Net.IPAddress.TryParse(ReceiveAddress, out _)) errors.Add($"'{ReceiveAddress}' is not a valid receive IP address.");
+        if (!System.Net.IPAddress.TryParse(SendAddress, out _)) errors.Add($"'{SendAddress}' is not a valid send IP address.");
+        if (ReceivePort is < 1 or > 65535) errors.Add("Receive port must be 1-65535.");
+        if (SendPort is < 1 or > 65535) errors.Add("Send port must be 1-65535.");
+        if (ResetDailyBoopsAt is < 0 or > 23) errors.Add("Daily reset hour must be 0-23.");
+        if (SecondsToHideTheMessageBoxIn is < 1 or > 120) errors.Add("Hide-after seconds must be 1-120.");
+        if (string.IsNullOrWhiteSpace(BoopParameter) || BoopParameter.Contains('/')) errors.Add("Boop parameter must be a plain parameter name (no slashes).");
+        return errors;
+    }
+
+    /// <summary>True if applying <paramref name="other"/> needs a restart (socket settings changed).</summary>
+    public bool NeedsRestartFor(BoopConfig other) =>
+        ReceiveAddress != other.ReceiveAddress || ReceivePort != other.ReceivePort ||
+        SendAddress != other.SendAddress || SendPort != other.SendPort;
+
+    public void CopyFrom(BoopConfig other)
+    {
+        ReceiveAddress = other.ReceiveAddress; ReceivePort = other.ReceivePort;
+        SendAddress = other.SendAddress; SendPort = other.SendPort;
+        ResetDailyBoopsAt = other.ResetDailyBoopsAt;
+        ShowSpecialNumberMessages = other.ShowSpecialNumberMessages;
+        SecondsToHideTheMessageBoxIn = other.SecondsToHideTheMessageBoxIn;
+        BoopParameter = other.BoopParameter;
+    }
+}

@@ -1,0 +1,192 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using BoopCounter.Models;
+
+namespace BoopCounter.Desktop;
+
+public partial class MainWindow : Window
+{
+    private readonly ObservableCollection<string> _log = new();
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private AppController? _app;
+    private string _dataFolder = AppContext.BaseDirectory;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        LogList.ItemsSource = _log;
+        VersionText.Text = $"Boop Counter {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
+        Nav.SelectedIndex = 0;
+        Loaded += OnLoaded;
+        Closed += async (_, _) => { _timer.Stop(); if (_app != null) await _app.DisposeAsync(); };
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        // Usage: BoopCounter [--config boop_config.json] [--boops boops.json]
+        var args = Environment.GetCommandLineArgs();
+        string PathArg(string name, string fallback)
+        {
+            int i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length
+                ? Path.GetFullPath(args[i + 1])
+                : Path.Combine(AppContext.BaseDirectory, fallback);
+        }
+
+        var config = PathArg("--config", "boop_config.json");
+        var boops = PathArg("--boops", "boops.json");
+        _dataFolder = Path.GetDirectoryName(boops)!;
+        DataPath.Text = boops + "\n" + config;
+
+        try
+        {
+            _app = new AppController(config, boops);
+        }
+        catch (Exception ex) when (!App.SmokeTest && ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, ex.Message + "\n\nNothing was changed. Fix or restore the file and start again.",
+                "Boop Counter", MessageBoxButton.OK, MessageBoxImage.Error);
+            Close();
+            return;
+        }
+
+        _app.Logged += AddLog;
+        _app.Failed += () => ShowInfo(_app.Error!, "SystemFillColorCriticalBackgroundBrush", retry: true);
+        FillSettings(_app.Config);
+        await _app.StartAsync();
+        _timer.Tick += (_, _) => Refresh();
+        _timer.Start();
+        Refresh();
+
+        if (App.SmokeTest)
+        {
+            // Lay out every page once, so that a broken style or binding shows up.
+            for (var i = 0; i < Nav.Items.Count; i++)
+            {
+                Nav.SelectedIndex = i;
+                UpdateLayout();
+            }
+            ShowInfo("Smoke test", "SystemFillColorSuccessBackgroundBrush");
+            UpdateLayout();
+            Application.Current.Shutdown(_app.Error == null ? 0 : 1);
+        }
+    }
+
+    private void AddLog(string message)
+    {
+        _log.Insert(0, $"{DateTime.Now:HH:mm:ss}  {message}");
+        while (_log.Count > 100) _log.RemoveAt(_log.Count - 1);
+    }
+
+    // ---- counter page ----
+
+    private void Refresh()
+    {
+        if (_app == null) return;
+        try { _app.RollOverIfNeeded(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { AddLog("Could not save: " + e.Message); }
+
+        var s = _app.Tracker.Stats;
+        Daily.Text = s.DailyBoops.ToString("N0");
+        Lifetime.Text = s.LifetimeBoops.ToString("N0");
+        Yesterday.Text = s.YesterdaysDailyBoops.ToString("N0");
+        Best.Text = s.DailyBoopWatermark.ToString("N0");
+        PauseButton.Content = _app.Paused ? "Resume chat" : "Pause chat";
+
+        var age = _app.LastOscReceived is { } last ? DateTimeOffset.UtcNow - last : (TimeSpan?)null;
+        var (title, note, brush) =
+            _app.Error != null ? ("Not running", "See the message below.", "SystemFillColorCriticalBrush")
+            : age == null ? ("Waiting for VRChat", "Turn on OSC in the VRChat action menu.", "SystemFillColorNeutralBrush")
+            : age.Value.TotalSeconds < 30 ? ("Receiving from VRChat", "Boops are being counted.", "SystemFillColorSuccessBrush")
+            : ("VRChat is quiet", $"No data for {age.Value.TotalSeconds:N0} s.", "SystemFillColorCautionBrush");
+        if (_app.Paused) note = "Chat messages are paused. Boops are still counted.";
+
+        if (StatusTitle.Text != title) StatusTitle.Text = title;
+        StatusNote.Text = note;
+        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
+    }
+
+    private void OnPause(object sender, RoutedEventArgs e)
+    {
+        _app?.SetPaused(!_app.Paused);
+        Refresh();
+    }
+
+    // ---- settings page ----
+
+    private void FillSettings(BoopConfig c)
+    {
+        ReceiveAddress.Text = c.ReceiveAddress;
+        ReceivePort.Text = c.ReceivePort.ToString();
+        SendAddress.Text = c.SendAddress;
+        SendPort.Text = c.SendPort.ToString();
+        ResetHour.Text = c.ResetDailyBoopsAt.ToString();
+        HideAfter.Text = c.SecondsToHideTheMessageBoxIn.ToString();
+        BoopParameter.Text = c.BoopParameter;
+        Special.IsChecked = c.ShowSpecialNumberMessages;
+    }
+
+    private async void OnSave(object sender, RoutedEventArgs e)
+    {
+        if (_app == null) return;
+        // Anything that is not a number becomes -1, which validation rejects with a readable message.
+        static int Number(TextBox box) => int.TryParse(box.Text.Trim(), out var n) ? n : -1;
+        var incoming = new BoopConfig
+        {
+            ReceiveAddress = ReceiveAddress.Text.Trim(),
+            ReceivePort = Number(ReceivePort),
+            SendAddress = SendAddress.Text.Trim(),
+            SendPort = Number(SendPort),
+            ResetDailyBoopsAt = Number(ResetHour),
+            SecondsToHideTheMessageBoxIn = Number(HideAfter),
+            BoopParameter = BoopParameter.Text.Trim(),
+            ShowSpecialNumberMessages = Special.IsChecked == true,
+        };
+        InfoBar.Visibility = Visibility.Collapsed;
+        try
+        {
+            var errors = await _app.ApplyAsync(incoming);
+            if (errors.Count > 0)
+                ShowInfo(string.Join("\n", errors), "SystemFillColorCriticalBackgroundBrush");
+            else if (_app.Error == null)
+                ShowInfo("Settings saved.", "SystemFillColorSuccessBackgroundBrush");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowInfo("Could not save: " + ex.Message, "SystemFillColorCriticalBackgroundBrush");
+        }
+    }
+
+    // ---- shared ----
+
+    private void ShowInfo(string message, string background, bool retry = false)
+    {
+        InfoText.Text = message;
+        InfoBar.SetResourceReference(Border.BackgroundProperty, background);
+        RetryButton.Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
+        InfoBar.Visibility = Visibility.Visible;
+    }
+
+    private void OnDismiss(object sender, RoutedEventArgs e) => InfoBar.Visibility = Visibility.Collapsed;
+
+    private async void OnRetry(object sender, RoutedEventArgs e)
+    {
+        if (_app == null) return;
+        InfoBar.Visibility = Visibility.Collapsed;
+        await _app.StartAsync();
+        Refresh();
+    }
+
+    private void OnNavigate(object sender, SelectionChangedEventArgs e)
+    {
+        UIElement[] pages = [CounterPage, SettingsPage, ActivityPage, AboutPage];
+        for (var i = 0; i < pages.Length; i++)
+            pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnOpenData(object sender, RoutedEventArgs e) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_dataFolder) { UseShellExecute = true });
+}

@@ -1,0 +1,11 @@
+bin/
+obj/
+publish/
+out/
+.vs/
+*.user
+# personal settings and counters
+boop_config.json
+boops.json
+*.json.tmp
+!tests/**/fixtures/*.json

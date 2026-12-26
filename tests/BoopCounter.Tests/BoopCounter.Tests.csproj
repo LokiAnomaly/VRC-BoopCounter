@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BoopCounter.Core\BoopCounter.Core.csproj" />
+    <!-- The app logic without UI types, compiled here so that it is testable on any OS. -->
+    <Compile Include="..\..\src\BoopCounter.Desktop\AppController.cs" />
+    <None Include="fixtures\*.json" CopyToOutputDirectory="PreserveNewest" LinkBase="fixtures" />
+  </ItemGroup>
+</Project>

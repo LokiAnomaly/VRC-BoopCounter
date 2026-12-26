@@ -1,0 +1,224 @@
+using System.Net;
+using System.Net.Sockets;
+using BoopCounter.Logic;
+using BoopCounter.Models;
+using BoopCounter.Net;
+using BoopCounter.Osc;
+using BoopCounter.Storage;
+using BoopCounter.Desktop;
+
+// Dependency-free test runner (NuGet is unavailable in some environments). Exit code 1 on any failure.
+int passed = 0, failed = 0;
+void Test(string name, Action body) => TestAsync(name, () => { body(); return Task.CompletedTask; }).GetAwaiter().GetResult();
+async Task TestAsync(string name, Func<Task> body)
+{
+    try { await body(); passed++; Console.WriteLine($"PASS  {name}"); }
+    catch (Exception e) { failed++; Console.WriteLine($"FAIL  {name}: {e.Message}"); }
+}
+void Eq<T>(T expected, T actual, string what = "") { if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new Exception($"{what} expected <{expected}> but was <{actual}>"); }
+void True(bool cond, string what) { if (!cond) throw new Exception(what); }
+
+string Fx(string name)
+{
+    var path = Path.Combine(AppContext.BaseDirectory, "fixtures", name);
+    if (!File.Exists(path)) throw new FileNotFoundException(path);
+    return path;
+}
+var utc = TimeZoneInfo.Utc;
+BoopTracker Tracker(BoopStats s, DateTimeOffset now, int resetHour = 0) =>
+    new(s, new BoopConfig { ResetDailyBoopsAt = resetHour }, new FakeTime(now), utc);
+
+// ---- OSC ----
+Test("OSC encodes bool exactly per spec", () =>
+{
+    var bytes = OscCodec.Encode(OscMessage.Create("/a", true));
+    Eq("/a\0\0,T\0\0", System.Text.Encoding.ASCII.GetString(bytes), "bytes");
+});
+Test("OSC round-trips all supported types", () =>
+{
+    var m = OscCodec.Decode(OscCodec.Encode(OscMessage.Create("/chatbox/input", "héllo", 7, 1.5f, true, false)))[0];
+    Eq("/chatbox/input", m.Address);
+    Eq("héllo", (string)m.Arguments[0]); Eq(7, (int)m.Arguments[1]); Eq(1.5f, (float)m.Arguments[2]);
+    Eq(true, (bool)m.Arguments[3]); Eq(false, (bool)m.Arguments[4]);
+});
+Test("OSC decodes bundles", () =>
+{
+    var inner = OscCodec.Encode(OscMessage.Create("/x", 1));
+    var b = new List<byte>(System.Text.Encoding.ASCII.GetBytes("#bundle\0")); b.AddRange(new byte[8]);
+    b.AddRange(new byte[] { 0, 0, 0, (byte)inner.Length }); b.AddRange(inner);
+    Eq(1, OscCodec.Decode(b.ToArray()).Count, "count");
+});
+Test("OSC ignores garbage", () => Eq(0, OscCodec.Decode(new byte[] { 1, 2, 3 }).Count, "count"));
+
+// ---- Real user files ----
+Test("Loads existing boop_config.json (v2)", () =>
+{
+    var c = new JsonFileStore<BoopConfig>(Fx("boop_config.json")).Load();
+    Eq(9002, c.ReceivePort); Eq(9000, c.SendPort); Eq("127.0.0.1", c.SendAddress);
+    Eq(true, c.ShowSpecialNumberMessages); Eq(4, c.SecondsToHideTheMessageBoxIn); Eq("OSCBoop", c.BoopParameter);
+});
+Test("Loads existing boops.json and saves it back with identical keys", () =>
+{
+    var store = new JsonFileStore<BoopStats>(Fx("boops.json"));
+    var s = store.Load();
+    Eq(57422L, s.LifetimeBoops); Eq(75L, s.DailyBoops); Eq(1128L, s.DailyBoopWatermark); Eq(1797103359L, s.LastResetTime);
+    var tmp = Path.Combine(Path.GetTempPath(), $"boops-{Guid.NewGuid():N}.json");
+    new JsonFileStore<BoopStats>(tmp).Save(s);
+    var text = File.ReadAllText(tmp); File.Delete(tmp);
+    foreach (var key in new[] { "version", "lifetime_boops", "daily_boops", "daily_boop_watermark", "yesterdays_daily_boops", "last_reset_time" })
+        True(text.Contains($"\"{key}\""), $"missing key {key}");
+});
+Test("Missing file yields defaults", () => Eq(2, new JsonFileStore<BoopConfig>("does-not-exist.json").Load().Version));
+
+// ---- Tracker ----
+Test("Register increments and tracks watermark", () =>
+{
+    var now = new DateTimeOffset(2026, 12, 13, 10, 0, 0, TimeSpan.Zero);
+    var s = new BoopStats { DailyBoops = 5, DailyBoopWatermark = 6, LastResetTime = new DateTimeOffset(2026, 12, 13, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds() };
+    var t = Tracker(s, now);
+    t.Register(); t.Register();
+    Eq(7L, s.DailyBoops); Eq(7L, s.DailyBoopWatermark); Eq(2L, s.LifetimeBoops);
+});
+Test("Rollover moves today into yesterday", () =>
+{
+    var s = new BoopStats { DailyBoops = 40, LastResetTime = new DateTimeOffset(2026, 12, 12, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds() };
+    Tracker(s, new DateTimeOffset(2026, 12, 13, 0, 0, 1, TimeSpan.Zero));
+    Eq(0L, s.DailyBoops); Eq(40L, s.YesterdaysDailyBoops);
+});
+Test("Gap of several days zeroes yesterday", () =>
+{
+    var s = new BoopStats { DailyBoops = 40, LastResetTime = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds() };
+    Tracker(s, new DateTimeOffset(2026, 12, 13, 9, 0, 0, TimeSpan.Zero));
+    Eq(0L, s.DailyBoops); Eq(0L, s.YesterdaysDailyBoops);
+});
+Test("No rollover before custom reset hour", () =>
+{
+    var s = new BoopStats { DailyBoops = 9, LastResetTime = new DateTimeOffset(2026, 12, 12, 4, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds() };
+    Tracker(s, new DateTimeOffset(2026, 12, 13, 3, 59, 0, TimeSpan.Zero), resetHour: 4);
+    Eq(9L, s.DailyBoops);
+    Tracker(s, new DateTimeOffset(2026, 12, 13, 4, 0, 0, TimeSpan.Zero), resetHour: 4);
+    Eq(0L, s.DailyBoops); Eq(9L, s.YesterdaysDailyBoops);
+});
+Test("User's real stats roll over cleanly", () =>
+{
+    var s = new JsonFileStore<BoopStats>(Fx("boops.json")).Load();
+    Tracker(s, new DateTimeOffset(2026, 12, 13, 8, 0, 0, TimeSpan.Zero));
+    Eq(0L, s.DailyBoops); Eq(75L, s.YesterdaysDailyBoops); Eq(57422L, s.LifetimeBoops);
+});
+
+// ---- Formatter ----
+Test("Chatbox text and special numbers", () =>
+{
+    Eq("Today: 3\nTotal Boops: 100", ChatboxFormatter.Format(new BoopStats { DailyBoops = 3, LifetimeBoops = 100 }, true));
+    True(ChatboxFormatter.Format(new BoopStats { DailyBoops = 69, LifetimeBoops = 1 }, true).Contains("Nice"), "69");
+    True(!ChatboxFormatter.Format(new BoopStats { DailyBoops = 69, LifetimeBoops = 1 }, false).Contains("Nice"), "disabled");
+    Eq("Blaze it!", ChatboxFormatter.SpecialNote(420)!); Eq("Boop!", ChatboxFormatter.SpecialNote(1621)!);
+});
+
+// ---- End-to-end over real UDP ----
+await TestAsync("Loopback: boop edge -> counted once -> chatbox sent -> hidden after delay", async () =>
+{
+    var cfg = new BoopConfig { ReceivePort = 19102, SendPort = 19100, SecondsToHideTheMessageBoxIn = 1 };
+    var statsPath = Path.Combine(Path.GetTempPath(), $"boops-{Guid.NewGuid():N}.json");
+    var store = new JsonFileStore<BoopStats>(statsPath);
+    var tracker = new BoopTracker(new BoopStats { LastResetTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() }, cfg, zone: utc);
+    using var vrchat = new UdpClient(new IPEndPoint(IPAddress.Loopback, cfg.SendPort));
+    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+    await using var service = new BoopService(cfg, tracker, store);
+    var run = service.RunAsync(cts.Token);
+
+    using var avatar = new UdpClient();
+    void Param(bool v) { var b = OscCodec.Encode(OscMessage.Create("/avatar/parameters/OSCBoop", v)); avatar.Send(b, b.Length, new IPEndPoint(IPAddress.Loopback, cfg.ReceivePort)); }
+    async Task<OscMessage> Next() => OscCodec.Decode((await vrchat.ReceiveAsync(cts.Token)).Buffer)[0];
+
+    Param(true); Param(true); // held contact: second must not count
+    var chat = await Next();
+    Eq("/chatbox/input", chat.Address); Eq("Today: 1\nTotal Boops: 1", (string)chat.Arguments[0]);
+    Param(false); Param(true);
+    Eq("Today: 2\nTotal Boops: 2", (string)(await Next()).Arguments[0]);
+    Eq("", (string)(await Next()).Arguments[0], "hide message");
+    Eq(2L, store.Load().LifetimeBoops, "persisted");
+    cts.Cancel(); await run; File.Delete(statsPath);
+});
+
+// ---- Config validation ----
+Test("Config validation catches bad values", () =>
+{
+    Eq(0, new BoopConfig().Validate().Count, "defaults valid");
+    var bad = new BoopConfig { ReceiveAddress = "nope", SendPort = 70000, ResetDailyBoopsAt = 24, SecondsToHideTheMessageBoxIn = 0, BoopParameter = "a/b" };
+    Eq(5, bad.Validate().Count, "errors");
+});
+
+// ---- Pause over real sockets ----
+await TestAsync("Pause: counts continue, chatbox silent, resume restores", async () =>
+{
+    var cfg = new BoopConfig { ReceivePort = 19112, SendPort = 19110, SecondsToHideTheMessageBoxIn = 30 };
+    var store = new JsonFileStore<BoopStats>(Path.Combine(Path.GetTempPath(), $"boops-{Guid.NewGuid():N}.json"));
+    var tracker = new BoopTracker(new BoopStats { LastResetTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() }, cfg, zone: utc);
+    using var vrchat = new UdpClient(new IPEndPoint(IPAddress.Loopback, cfg.SendPort));
+    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+    await using var service = new BoopService(cfg, tracker, store);
+    var run = service.RunAsync(cts.Token);
+    using var avatar = new UdpClient();
+    void Param(bool v) { var b = OscCodec.Encode(OscMessage.Create("/avatar/parameters/OSCBoop", v)); avatar.Send(b, b.Length, new IPEndPoint(IPAddress.Loopback, cfg.ReceivePort)); }
+    async Task<string?> Next(int ms) { using var c = CancellationTokenSource.CreateLinkedTokenSource(cts.Token); c.CancelAfter(ms);
+        try { return (string)OscCodec.Decode((await vrchat.ReceiveAsync(c.Token)).Buffer)[0].Arguments[0]; } catch (OperationCanceledException) { return null; } }
+
+    service.SetPaused(true);
+    Eq("", await Next(2000), "pause clears chatbox");
+    Param(true); await Task.Delay(300);
+    Eq(null, await Next(500), "no chat while paused"); Eq(1L, tracker.Stats.LifetimeBoops, "still counted");
+    service.SetPaused(false); Param(false); Param(true);
+    Eq("Today: 2\nTotal Boops: 2", await Next(2000), "chat after resume");
+    cts.Cancel(); await run;
+});
+
+// ---- Desktop app controller ----
+await TestAsync("App: settings apply live, busy port is reported, retry recovers", async () =>
+{
+    var dir = Directory.CreateTempSubdirectory().FullName;
+    var cfgPath = Path.Combine(dir, "boop_config.json");
+    new JsonFileStore<BoopConfig>(cfgPath).Save(new BoopConfig { ReceivePort = 19122, SendPort = 19120 });
+    await using var app = new AppController(cfgPath, Path.Combine(dir, "boops.json"));
+    await app.StartAsync();
+    Eq<string?>(null, app.Error, "started");
+
+    using var avatar = new UdpClient();
+    async Task Boop(int port)
+    {
+        foreach (var v in new[] { true, false })
+        {
+            var b = OscCodec.Encode(OscMessage.Create("/avatar/parameters/OSCBoop", v));
+            avatar.Send(b, b.Length, new IPEndPoint(IPAddress.Loopback, port));
+        }
+        await Task.Delay(300);
+    }
+    BoopConfig On(int port) => new() { ReceivePort = port, SendPort = 19120 };
+
+    await Boop(19122); Eq(1L, app.Tracker.Stats.LifetimeBoops, "counted");
+    True((await app.ApplyAsync(On(0))).Count > 0, "invalid port rejected");
+    await app.ApplyAsync(On(19123)); await Boop(19123); Eq(2L, app.Tracker.Stats.LifetimeBoops, "new port");
+
+    using (new UdpClient(new IPEndPoint(IPAddress.Loopback, 19124)))
+    {
+        await app.ApplyAsync(On(19124));
+        True(app.Error != null, "busy port reported");
+    }
+    await app.StartAsync(); await Boop(19124);
+    Eq(3L, app.Tracker.Stats.LifetimeBoops, "recovered");
+});
+
+Test("App: damaged counter file is left untouched", () =>
+{
+    var dir = Directory.CreateTempSubdirectory().FullName;
+    var bad = Path.Combine(dir, "boops.json");
+    File.WriteAllText(bad, "{oops");
+    try { _ = new AppController(Path.Combine(dir, "boop_config.json"), bad); throw new Exception("no error"); }
+    catch (InvalidDataException) { }
+    Eq("{oops", File.ReadAllText(bad));
+});
+
+Console.WriteLine($"\n{passed} passed, {failed} failed");
+return failed == 0 ? 0 : 1;
+
+sealed class FakeTime(DateTimeOffset now) : TimeProvider { public override DateTimeOffset GetUtcNow() => now; }

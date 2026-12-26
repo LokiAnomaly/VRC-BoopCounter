@@ -1,0 +1,203 @@
+<Window x:Class="BoopCounter.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Boop Counter" Icon="app.ico" Width="860" Height="640" MinWidth="640" MinHeight="480"
+        WindowStartupLocation="CenterScreen" FontFamily="{StaticResource TextFont}" FontSize="14">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="180"/>
+      <ColumnDefinition/>
+    </Grid.ColumnDefinitions>
+
+    <ListBox x:Name="Nav" Margin="4,8" BorderThickness="0" Background="Transparent"
+             SelectionChanged="OnNavigate" AutomationProperties.Name="Pages">
+        <ListBoxItem Style="{StaticResource PageLink}" AutomationProperties.Name="Counter">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE80F;" Margin="0,0,12,0"/><TextBlock Text="Counter"/>
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem Style="{StaticResource PageLink}" AutomationProperties.Name="Settings">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" Margin="0,0,12,0"/><TextBlock Text="Settings"/>
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem Style="{StaticResource PageLink}" AutomationProperties.Name="Activity">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE81C;" Margin="0,0,12,0"/><TextBlock Text="Activity"/>
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem Style="{StaticResource PageLink}" AutomationProperties.Name="About">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE946;" Margin="0,0,12,0"/><TextBlock Text="About"/>
+          </StackPanel>
+        </ListBoxItem>
+    </ListBox>
+
+    <DockPanel Grid.Column="1" Margin="24,16,24,16">
+      <!-- Info bar for errors and confirmations -->
+      <Border x:Name="InfoBar" DockPanel.Dock="Bottom" CornerRadius="4" Padding="16,12" Margin="0,8,0,0"
+              BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+              Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnDismiss"
+                  AutomationProperties.Name="Dismiss" ToolTip="Dismiss">
+            <TextBlock Style="{StaticResource Glyph}" FontSize="12" Text="&#xE711;"/>
+          </Button>
+          <Button x:Name="RetryButton" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+                  Click="OnRetry" Content="Try again"/>
+          <TextBlock x:Name="InfoText" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+        </DockPanel>
+      </Border>
+
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Grid MaxWidth="720" Margin="0,0,12,0">
+
+          <StackPanel x:Name="CounterPage">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Counter"/>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,4,8">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="Today"/>
+                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+                      <TextBlock x:Name="Daily" Style="{StaticResource Count}" Text="0" AutomationProperties.Name="Today"/>
+                    </Viewbox>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="4,0,0,8">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="Total boops"/>
+                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+                      <TextBlock x:Name="Lifetime" Style="{StaticResource Count}" Text="0" AutomationProperties.Name="Total boops"/>
+                    </Viewbox>
+                  </StackPanel>
+                </Border>
+              </Grid>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,4,8">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="Yesterday"/>
+                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+                      <TextBlock x:Name="Yesterday" Style="{StaticResource SmallCount}" Text="0" AutomationProperties.Name="Yesterday"/>
+                    </Viewbox>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="4,0,0,8">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="Best day"/>
+                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+                      <TextBlock x:Name="Best" Style="{StaticResource SmallCount}" Text="0" AutomationProperties.Name="Best day"/>
+                    </Viewbox>
+                  </StackPanel>
+                </Border>
+              </Grid>
+            <Border Style="{StaticResource Card}">
+              <DockPanel>
+                <Button x:Name="PauseButton" DockPanel.Dock="Right" MinWidth="120" VerticalAlignment="Center" Click="OnPause"/>
+                <Ellipse x:Name="StatusDot" Width="10" Height="10" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                  <TextBlock x:Name="StatusTitle" Style="{StaticResource Heading}"/>
+                  <TextBlock x:Name="StatusNote" Style="{StaticResource Note}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </StackPanel>
+
+          <StackPanel x:Name="SettingsPage" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Settings"/>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Heading}" Text="Receive from VRChat"/>
+                  <TextBlock Style="{StaticResource Note}" Text="OSC data coming from the game. Default 127.0.0.1, port 9002."/>
+                  <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="140"/></Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,8,0">
+                      <TextBlock Style="{StaticResource Note}" Text="Address"/>
+                      <TextBox x:Name="ReceiveAddress" Margin="0,4,0,0" AutomationProperties.Name="Receive address"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Style="{StaticResource Note}" Text="Port"/>
+                      <TextBox x:Name="ReceivePort" Margin="0,4,0,0" AutomationProperties.Name="Receive port"/>
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Heading}" Text="Send to VRChat"/>
+                  <TextBlock Style="{StaticResource Note}" Text="Used for chatbox messages. Default 127.0.0.1, port 9000."/>
+                  <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="140"/></Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,8,0">
+                      <TextBlock Style="{StaticResource Note}" Text="Address"/>
+                      <TextBox x:Name="SendAddress" Margin="0,4,0,0" AutomationProperties.Name="Send address"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Style="{StaticResource Note}" Text="Port"/>
+                      <TextBox x:Name="SendPort" Margin="0,4,0,0" AutomationProperties.Name="Send port"/>
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Heading}" Text="Daily reset hour"/>
+                  <TextBlock Style="{StaticResource Note}" Text="Today's count starts over at this hour (0 to 23)."/>
+                  <TextBox x:Name="ResetHour" Margin="0,8,0,0" AutomationProperties.Name="Daily reset hour"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Heading}" Text="Hide chat box after (seconds)"/>
+                  <TextBlock Style="{StaticResource Note}" Text="1 to 120."/>
+                  <TextBox x:Name="HideAfter" Margin="0,8,0,0" AutomationProperties.Name="Hide chat box after (seconds)"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Heading}" Text="Avatar boop parameter"/>
+                  <TextBlock Style="{StaticResource Note}" Text="The parameter name only, without /avatar/parameters/."/>
+                  <TextBox x:Name="BoopParameter" Margin="0,8,0,0" AutomationProperties.Name="Avatar boop parameter"/>
+                </StackPanel>
+              </Border>
+            <Border Style="{StaticResource Card}">
+              <CheckBox x:Name="Special" Content="Special messages on certain numbers (420, 69, 621)"/>
+            </Border>
+            <Button HorizontalAlignment="Left" MinWidth="120" Margin="0,8,0,0"
+                    Style="{DynamicResource AccentButtonStyle}" Click="OnSave" Content="Save"/>
+          </StackPanel>
+
+          <StackPanel x:Name="ActivityPage" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Activity"/>
+            <ListBox x:Name="LogList" Height="420" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                     AutomationProperties.Name="Activity, newest first"/>
+          </StackPanel>
+
+          <StackPanel x:Name="AboutPage" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource PageTitle}" Text="About"/>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock x:Name="VersionText" Style="{StaticResource Heading}"/>
+                <TextBlock Style="{StaticResource Note}" Text="Counts avatar boops from VRChat over OSC and shows totals in the chatbox."/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource Heading}" Text="License"/>
+                <TextBlock Style="{StaticResource Note}" Text="Open source under GPL-3.0-or-later, without any warranty. Not affiliated with VRChat."/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource Heading}" Text="Data files"/>
+                <TextBlock x:Name="DataPath" Style="{StaticResource Note}" Margin="0,0,0,8"/>
+                <Button HorizontalAlignment="Left" Click="OnOpenData" Content="Open folder"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</Window>
