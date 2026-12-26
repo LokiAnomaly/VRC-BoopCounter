@@ -17,6 +17,7 @@ public sealed class BoopService : IAsyncDisposable
     private readonly UdpClient _receiver;
     private readonly UdpClient _sender = new();
     private readonly IPEndPoint _sendTo;
+    private readonly AvatarState _avatar;
     private bool _wasBooped;
     private volatile bool _paused;
     private long _lastOscTicks;
@@ -38,8 +39,10 @@ public sealed class BoopService : IAsyncDisposable
     }
     private CancellationTokenSource? _hideTimer;
 
-    public BoopService(BoopConfig config, BoopTracker tracker, JsonFileStore<BoopStats> statsStore, Action<string>? log = null)
+    public BoopService(BoopConfig config, BoopTracker tracker, JsonFileStore<BoopStats> statsStore, Action<string>? log = null,
+                       AvatarState? avatar = null)
     {
+        _avatar = avatar ?? new AvatarState();
         _config = config;
         _tracker = tracker;
         _statsStore = statsStore;
@@ -65,7 +68,16 @@ public sealed class BoopService : IAsyncDisposable
     /// <summary>Counts only the false-to-true edge, so holding a contact does not count repeatedly.</summary>
     public void Handle(OscMessage msg)
     {
+        if (msg.Address == "/avatar/change" && msg.Arguments.Count > 0 && msg.Arguments[0] is string id)
+        {
+            _avatar.Id = id;
+            _avatar.ReceivedParameter = null;
+            _wasBooped = false;
+            _log("Avatar changed");
+            return;
+        }
         if (msg.Address != BoopAddress || msg.Arguments.Count == 0 || msg.Arguments[0] is not bool booped) return;
+        _avatar.ReceivedParameter = _config.BoopParameter;
 
         bool rising = booped && !_wasBooped;
         _wasBooped = booped;
@@ -75,7 +87,14 @@ public sealed class BoopService : IAsyncDisposable
         _statsStore.Save(stats);
         _log($"Boop! today={stats.DailyBoops} total={stats.LifetimeBoops}");
         if (_paused) return;
-        SendChat(ChatboxFormatter.Format(stats, _config.ShowSpecialNumberMessages, _config.SpecialNumbers));
+        SendCurrent();
+    }
+
+    /// <summary>Writes the current counts to the chatbox. Also used on request, even while paused.</summary>
+    public void SendCurrent()
+    {
+        _tracker.RollOverIfNeeded();
+        SendChat(ChatboxFormatter.Format(_tracker.Stats, _config.ShowSpecialNumberMessages, _config.SpecialNumbers));
         ScheduleHide();
     }
 

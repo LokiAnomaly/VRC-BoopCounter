@@ -137,6 +137,65 @@ Test("Special numbers: validation, persistence, older files get the defaults", (
     Eq(3, new JsonFileStore<BoopConfig>(Fx("boop_config.json")).Load().SpecialNumbers.Count, "older file");
 });
 
+Test("Reset today and undo, keeping boops counted in between", () =>
+{
+    var now = new DateTimeOffset(2026, 12, 13, 10, 0, 0, TimeSpan.Zero);
+    var s = new BoopStats { DailyBoops = 10, DailyBoopWatermark = 10, LifetimeBoops = 50, LastResetTime = new DateTimeOffset(2026, 12, 13, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds() };
+    var t = Tracker(s, now);
+    True(t.ResetToday(), "reset"); Eq(0L, s.DailyBoops); Eq(50L, s.LifetimeBoops); Eq(10L, s.DailyBoopWatermark);
+    t.Register(); True(t.ResetToday(), "second reset"); t.Register();
+    True(t.UndoReset(), "undo"); Eq(12L, s.DailyBoops); Eq(12L, s.DailyBoopWatermark); True(!t.CanUndoReset, "used up");
+    t.ResetToday();
+    Tracker(s, now.AddDays(1));
+    Eq<long?>(null, s.DailyResetUndo, "a new day clears undo");
+});
+await TestAsync("App: send now, reset survives restart, avatar name and receiver", async () =>
+{
+    var dir = Directory.CreateTempSubdirectory().FullName;
+    var cfgPath = Path.Combine(dir, "boop_config.json");
+    var statsPath = Path.Combine(dir, "boops.json");
+    var osc = Path.Combine(dir, "OSC");
+    var avatars = Directory.CreateDirectory(Path.Combine(osc, "usr_1", "Avatars")).FullName;
+    string Param(string name) => $"{{\"name\":\"{name}\",\"output\":{{\"address\":\"/avatar/parameters/{name}\",\"type\":\"Bool\"}}}}";
+    void Avatar(string id, string name, string parameter) => File.WriteAllText(Path.Combine(avatars, id + ".json"),
+        $"{{\"id\":\"{id}\",\"name\":\"{name}\",\"parameters\":[{Param(parameter)}]}}", new System.Text.UTF8Encoding(true));
+    Avatar("avtr_a", "Fox", "OSCBoop"); Avatar("avtr_b", "Cat", "NoseBoop");
+
+    new JsonFileStore<BoopConfig>(cfgPath).Save(new BoopConfig { ReceivePort = 19142, SendPort = 19140 });
+    using var vrchat = new UdpClient(new IPEndPoint(IPAddress.Loopback, 19140));
+    await using var app = new AppController(cfgPath, statsPath, osc);
+    await app.StartAsync();
+    using var udp = new UdpClient();
+    async Task Send(string address, object value)
+    {
+        var b = OscCodec.Encode(OscMessage.Create(address, value));
+        udp.Send(b, b.Length, new IPEndPoint(IPAddress.Loopback, 19142));
+        await Task.Delay(300);
+    }
+
+    Eq(ReceiverState.Unknown, app.GetAvatarStatus().Receiver, "nothing yet");
+    await Send("/avatar/change", "avtr_a");
+    Eq("Fox", app.GetAvatarStatus().Name); Eq(ReceiverState.Available, app.GetAvatarStatus().Receiver);
+    await Send("/avatar/change", "avtr_b");
+    Eq(ReceiverState.Missing, app.GetAvatarStatus().Receiver);
+    True(app.GetAvatarStatus().Detail.Contains("NoseBoop"), "suggestion");
+    await Send("/avatar/change", "../../x");
+    Eq(ReceiverState.Unknown, app.GetAvatarStatus().Receiver, "odd id");
+    await Send("/avatar/parameters/OSCBoop", true);
+    Eq(ReceiverState.Available, app.GetAvatarStatus().Receiver, "received");
+    await vrchat.ReceiveAsync(); // the boop's own chat message
+
+    app.SetPaused(true); await vrchat.ReceiveAsync(); // pause clears the chatbox
+    True(app.SendCurrent(), "sent");
+    var chat = OscCodec.Decode((await vrchat.ReceiveAsync()).Buffer)[0];
+    Eq("Today: 1\nTotal Boops: 1", (string)chat.Arguments[0]);
+
+    app.ResetToday();
+    Eq<long?>(1, new JsonFileStore<BoopStats>(statsPath).Load().DailyResetUndo, "saved");
+    app.UndoReset(); Eq(1L, app.Tracker.Stats.DailyBoops);
+    True(!File.ReadAllText(statsPath).Contains("daily_reset_undo"), "key removed");
+});
+
 // ---- End-to-end over real UDP ----
 await TestAsync("Loopback: boop edge -> counted once -> chatbox sent -> hidden after delay", async () =>
 {

@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly ObservableCollection<SpecialNumberRow> _rules = new();
     private AppController? _app;
+    private Action? _confirmed;
     private string _dataFolder = AppContext.BaseDirectory;
 
     public MainWindow()
@@ -74,6 +75,7 @@ public partial class MainWindow : Window
                 UpdateLayout();
             }
             ShowInfo("Smoke test", "SystemFillColorSuccessBackgroundBrush");
+            Ask("Smoke test", "Smoke test", "OK", () => { });
             UpdateLayout();
             Application.Current.Shutdown(_app.Error == null ? 0 : 1);
         }
@@ -111,11 +113,83 @@ public partial class MainWindow : Window
         if (StatusTitle.Text != title) StatusTitle.Text = title;
         StatusNote.Text = note;
         StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
+
+        SendButton.IsEnabled = _app.Error == null;
+        ResetButton.IsEnabled = s.DailyBoops > 0;
+        UndoButton.IsEnabled = _app.Tracker.CanUndoReset;
+
+        var avatar = _app.GetAvatarStatus();
+        if (AvatarName.Text != avatar.Name) AvatarName.Text = avatar.Name;
+        if (ReceiverText.Text != avatar.Detail) ReceiverText.Text = avatar.Detail;
+        ReceiverDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, avatar.Receiver switch
+        {
+            ReceiverState.Available => "SystemFillColorSuccessBrush",
+            ReceiverState.Missing => "SystemFillColorCriticalBrush",
+            _ => "SystemFillColorNeutralBrush",
+        });
     }
 
     private void OnPause(object sender, RoutedEventArgs e)
     {
         _app?.SetPaused(!_app.Paused);
+        Refresh();
+    }
+
+    private void OnSendNow(object sender, RoutedEventArgs e)
+    {
+        if (_app == null) return;
+        if (!_app.SendCurrent())
+            ShowInfo("The message could not be sent.", "SystemFillColorCriticalBackgroundBrush");
+    }
+
+    // ---- reset and undo, both behind a confirmation ----
+
+    private void OnAskReset(object sender, RoutedEventArgs e)
+    {
+        if (_app == null) return;
+        Ask("Reset today's count?",
+            $"Today's {_app.Tracker.Stats.DailyBoops:N0} boops go back to 0. The total and best day stay. You can undo this until the day rolls over.",
+            "Reset", () => _app.ResetToday());
+    }
+
+    private void OnAskUndo(object sender, RoutedEventArgs e)
+    {
+        if (_app == null) return;
+        Ask("Undo the reset?",
+            $"{_app.Tracker.Stats.DailyResetUndo:N0} boops are added back to today's count.",
+            "Undo reset", () => _app.UndoReset());
+    }
+
+    private void Ask(string title, string text, string confirm, Action action)
+    {
+        DialogTitle.Text = title;
+        DialogText.Text = text;
+        DialogConfirm.Content = confirm;
+        _confirmed = action;
+        Shell.IsEnabled = false; // keeps the keyboard inside the dialog
+        Dialog.Visibility = Visibility.Visible;
+        DialogCancel.UpdateLayout();
+        DialogCancel.Focus();
+    }
+
+    private void CloseDialog()
+    {
+        _confirmed = null;
+        Dialog.Visibility = Visibility.Collapsed;
+        Shell.IsEnabled = true;
+    }
+
+    private void OnDialogCancel(object sender, RoutedEventArgs e) => CloseDialog();
+
+    private void OnDialogConfirm(object sender, RoutedEventArgs e)
+    {
+        var action = _confirmed;
+        CloseDialog();
+        try { action?.Invoke(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowInfo("Could not save: " + ex.Message, "SystemFillColorCriticalBackgroundBrush");
+        }
         Refresh();
     }
 

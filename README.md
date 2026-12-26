@@ -20,6 +20,15 @@ it contains no code from the original app.
 Keep the app in a folder you can write to (not Program Files): it saves its files next to itself.
 `--config <file>` and `--boops <file>` choose other locations.
 
+## Counter page
+
+- **Send to chatbox** shows the current counts in VRChat, also while chat messages are paused.
+- **Reset today** sets today's count to zero after a confirmation. **Undo reset** brings it back until the day rolls over.
+- **Avatar** shows the avatar's name and whether it sends the boop parameter. The app learns the avatar when VRChat
+  reports a change, so switch or reload your avatar if the app was started afterwards. Name and parameters come from
+  VRChat's OSC files under `%USERPROFILE%\AppData\LocalLow\VRChat\VRChat\OSC`. If you changed an avatar and the
+  result looks outdated, reset the OSC config in VRChat.
+
 ## Special numbers
 
 Turn on **Special number messages** on the Counter page to show the **Special numbers** page. Each entry adds a

@@ -1,9 +1,10 @@
 <Window x:Class="BoopCounter.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Boop Counter" Icon="app.ico" Width="860" Height="640" MinWidth="640" MinHeight="480"
+        Title="Boop Counter" Icon="app.ico" Width="860" Height="760" MinWidth="640" MinHeight="480"
         WindowStartupLocation="CenterScreen" FontFamily="{StaticResource TextFont}" FontSize="14">
   <Grid>
+   <Grid x:Name="Shell">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="180"/>
       <ColumnDefinition/>
@@ -107,6 +108,23 @@
                   <TextBlock x:Name="StatusNote" Style="{StaticResource Note}"/>
                 </StackPanel>
               </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <WrapPanel>
+                <Button x:Name="SendButton" Margin="0,0,8,0" Click="OnSendNow" Content="Send to chatbox"/>
+                <Button x:Name="ResetButton" Margin="0,0,8,0" Click="OnAskReset" Content="Reset today"/>
+                <Button x:Name="UndoButton" Click="OnAskUndo" Content="Undo reset"/>
+              </WrapPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource Note}" Text="Avatar"/>
+                <TextBlock x:Name="AvatarName" Style="{StaticResource Heading}" Margin="0,0,0,8"/>
+                <DockPanel>
+                  <Ellipse x:Name="ReceiverDot" DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="ReceiverText" TextWrapping="Wrap"/>
+                </DockPanel>
+              </StackPanel>
             </Border>
             <Border Style="{StaticResource Card}">
               <StackPanel>
@@ -254,5 +272,24 @@
         </Grid>
       </ScrollViewer>
     </DockPanel>
+   </Grid>
+
+    <!-- Confirmation dialog -->
+    <Grid x:Name="Dialog" Visibility="Collapsed" Background="{DynamicResource SmokeFillColorDefaultBrush}">
+      <Border MaxWidth="440" Margin="24" VerticalAlignment="Center" CornerRadius="8" Padding="24"
+              Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+              BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1">
+        <StackPanel>
+          <TextBlock x:Name="DialogTitle" FontFamily="{StaticResource HeadingFont}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock x:Name="DialogText" TextWrapping="Wrap" Margin="0,12,0,0"/>
+          <UniformGrid Columns="2" Margin="0,24,0,0">
+            <Button x:Name="DialogConfirm" Margin="0,0,4,0" HorizontalAlignment="Stretch" Click="OnDialogConfirm"
+                    Style="{DynamicResource AccentButtonStyle}"/>
+            <Button x:Name="DialogCancel" Margin="4,0,0,0" HorizontalAlignment="Stretch" Click="OnDialogCancel"
+                    Content="Cancel" IsCancel="True"/>
+          </UniformGrid>
+        </StackPanel>
+      </Border>
+    </Grid>
   </Grid>
 </Window>

@@ -31,6 +31,29 @@ public sealed class BoopTracker
         return _stats;
     }
 
+    public bool CanUndoReset => _stats.DailyResetUndo > 0;
+
+    /// <summary>Sets today's count to zero. The total and the best day are not changed.</summary>
+    public bool ResetToday()
+    {
+        RollOverIfNeeded();
+        if (_stats.DailyBoops == 0) return false;
+        _stats.DailyResetUndo = (_stats.DailyResetUndo ?? 0) + _stats.DailyBoops;
+        _stats.DailyBoops = 0;
+        return true;
+    }
+
+    /// <summary>Gives back what was reset today, on top of any boops counted since.</summary>
+    public bool UndoReset()
+    {
+        RollOverIfNeeded();
+        if (!CanUndoReset) return false;
+        _stats.DailyBoops += _stats.DailyResetUndo!.Value;
+        _stats.DailyBoopWatermark = Math.Max(_stats.DailyBoopWatermark, _stats.DailyBoops);
+        _stats.DailyResetUndo = null;
+        return true;
+    }
+
     /// <summary>Starts a new day if the latest reset boundary is newer than the last recorded reset.</summary>
     public bool RollOverIfNeeded()
     {
@@ -42,6 +65,7 @@ public sealed class BoopTracker
         bool consecutive = _stats.LastResetTime >= boundary.AddDays(-1).ToUnixTimeSeconds();
         _stats.YesterdaysDailyBoops = consecutive ? _stats.DailyBoops : 0;
         _stats.DailyBoops = 0;
+        _stats.DailyResetUndo = null;
         _stats.LastResetTime = boundaryUnix;
         return true;
     }

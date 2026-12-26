@@ -10,4 +10,8 @@ public sealed class BoopStats
     public long YesterdaysDailyBoops { get; set; }
     /// <summary>Unix seconds of the last daily rollover.</summary>
     public long LastResetTime { get; set; }
+
+    /// <summary>Boops removed by a manual reset today, kept so that it can be undone. Null if there is nothing to undo.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? DailyResetUndo { get; set; }
 }

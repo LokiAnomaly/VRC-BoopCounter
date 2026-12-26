@@ -8,6 +8,10 @@ using BoopCounter.Storage;
 
 namespace BoopCounter.Desktop;
 
+public enum ReceiverState { Unknown, Available, Missing }
+
+public sealed record AvatarStatus(string Name, ReceiverState Receiver, string Detail);
+
 /// <summary>
 /// Owns the config, counters and OSC service. Has no UI types.
 /// Call it from one thread (the UI thread): the service's receive loop then resumes there too,
@@ -21,6 +25,9 @@ public sealed class AppController : IAsyncDisposable
     private CancellationTokenSource? _cts;
     private Task _running = Task.CompletedTask;
     private bool _paused;
+    private readonly AvatarState _avatar = new();
+    private readonly string _oscRoot;
+    private (string? Id, long ReadAt, AvatarOscConfig? Config) _avatarFile;
 
     public BoopConfig Config { get; }
     public BoopTracker Tracker { get; }
@@ -38,8 +45,9 @@ public sealed class AppController : IAsyncDisposable
     /// Throws if either file exists but cannot be read, so that a damaged file is never
     /// overwritten with defaults.
     /// </summary>
-    public AppController(string configPath, string statsPath)
+    public AppController(string configPath, string statsPath, string? oscRoot = null)
     {
+        _oscRoot = oscRoot ?? AvatarOscConfig.DefaultRoot;
         _configStore = new(configPath);
         _statsStore = new(statsPath);
         Config = Read(_configStore, configPath);
@@ -61,7 +69,7 @@ public sealed class AppController : IAsyncDisposable
         if (problems.Count > 0) { Fail(string.Join(" ", problems)); return; }
         try
         {
-            _service = new BoopService(Config, Tracker, _statsStore, Log);
+            _service = new BoopService(Config, Tracker, _statsStore, Log, _avatar);
         }
         catch (SocketException e)
         {
@@ -97,6 +105,54 @@ public sealed class AppController : IAsyncDisposable
         _paused = paused;
         try { _service?.SetPaused(paused); }
         catch (SocketException e) { Log("Could not reach VRChat: " + e.Message); }
+    }
+
+    /// <summary>Puts the current counts in the chatbox. False if that was not possible.</summary>
+    public bool SendCurrent()
+    {
+        if (_service == null || Error != null) return false;
+        try { _service.SendCurrent(); }
+        catch (SocketException e) { Log("Could not reach VRChat: " + e.Message); return false; }
+        Log("Sent the current count to the chatbox");
+        return true;
+    }
+
+    public void ResetToday() => Change(Tracker.ResetToday(), "Today's count was reset");
+
+    public void UndoReset() => Change(Tracker.UndoReset(), "The reset was undone");
+
+    private void Change(bool changed, string message)
+    {
+        if (!changed) return;
+        _statsStore.Save(Tracker.Stats);
+        Log(message);
+    }
+
+    public AvatarStatus GetAvatarStatus()
+    {
+        var id = _avatar.Id;
+        var parameter = Config.BoopParameter;
+        var received = _avatar.ReceivedParameter == parameter;
+
+        // VRChat may write the file shortly after announcing the avatar, so look again now and then.
+        if (id != _avatarFile.Id || Environment.TickCount64 - _avatarFile.ReadAt > 2000)
+            _avatarFile = (id, Environment.TickCount64, id == null ? null : AvatarOscConfig.Find(_oscRoot, id));
+        var file = _avatarFile.Config;
+
+        var name = id == null ? "Not reported yet"
+            : file is { Name.Length: > 0 } ? file.Name : id;
+
+        if (received) return new(name, ReceiverState.Available, $"{parameter} is being received.");
+        if (id == null)
+            return new(name, ReceiverState.Unknown, "Switch or reload your avatar in VRChat to check it.");
+        if (file == null)
+            return new(name, ReceiverState.Unknown,
+                $"VRChat has no OSC file for this avatar on this PC, so {parameter} can't be checked yet.");
+        if (file.Sends(parameter)) return new(name, ReceiverState.Available, $"{parameter} is available.");
+
+        var others = file.BoopLikeParameters();
+        var hint = others.Count > 0 ? $" Similar on this avatar: {string.Join(", ", others)} (change it in Settings)." : "";
+        return new(name, ReceiverState.Missing, $"This avatar does not send {parameter}.{hint}");
     }
 
     /// <summary>Validates, applies and saves settings. Network changes take effect immediately.</summary>
