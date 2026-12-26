@@ -115,6 +115,28 @@ Test("Chatbox text and special numbers", () =>
     Eq("Blaze it!", ChatboxFormatter.SpecialNote(420)!); Eq("Boop!", ChatboxFormatter.SpecialNote(1621)!);
 });
 
+Test("Custom special numbers: suffix match, first wins, today before total", () =>
+{
+    var rules = new List<SpecialNumber> { new() { Ending = "7", Message = "Seven" }, new() { Ending = "000", Message = "Grand" } };
+    Eq("Seven", ChatboxFormatter.SpecialNote(17, rules)!);
+    Eq("Grand", ChatboxFormatter.SpecialNote(5000, rules)!);
+    Eq<string?>(null, ChatboxFormatter.SpecialNote(0, rules), "zero");
+    Eq<string?>(null, ChatboxFormatter.SpecialNote(420, rules), "defaults replaced");
+    True(ChatboxFormatter.Format(new BoopStats { DailyBoops = 7, LifetimeBoops = 1000 }, true, rules).EndsWith("Seven"), "today first");
+});
+Test("Special numbers: validation, persistence, older files get the defaults", () =>
+{
+    var bad = new BoopConfig { SpecialNumbers = new() { new() { Ending = "4a", Message = "x" }, new() { Ending = "5", Message = " " }, new() { Ending = "5", Message = "y" } } };
+    Eq(3, bad.Validate().Count, "errors");
+    var store = new JsonFileStore<BoopConfig>(Path.Combine(Path.GetTempPath(), $"cfg-{Guid.NewGuid():N}.json"));
+    store.Save(new BoopConfig { SpecialNumbers = new() { new() { Ending = "123", Message = "Go" } } });
+    var loaded = store.Load().Clone();
+    Eq(1, loaded.SpecialNumbers.Count, "replaced, not appended"); Eq("Go", loaded.SpecialNumbers[0].Message);
+    store.Save(new BoopConfig { SpecialNumbers = new() });
+    Eq(0, store.Load().SpecialNumbers.Count, "empty list stays empty");
+    Eq(3, new JsonFileStore<BoopConfig>(Fx("boop_config.json")).Load().SpecialNumbers.Count, "older file");
+});
+
 // ---- End-to-end over real UDP ----
 await TestAsync("Loopback: boop edge -> counted once -> chatbox sent -> hidden after delay", async () =>
 {

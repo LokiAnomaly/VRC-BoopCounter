@@ -20,6 +20,12 @@ it contains no code from the original app.
 Keep the app in a folder you can write to (not Program Files): it saves its files next to itself.
 `--config <file>` and `--boops <file>` choose other locations.
 
+## Special numbers
+
+Turn on **Special number messages** on the Counter page to show the **Special numbers** page. Each entry adds a
+message to the chatbox when today's count or the total ends with those digits. Today's count is checked first and
+the first match in the list wins. The list is saved as `special_numbers` in `boop_config.json`.
+
 ## Build
 
 Needs Windows and the .NET 10 or 11 SDK.

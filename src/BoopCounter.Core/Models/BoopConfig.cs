@@ -14,6 +14,10 @@ public sealed class BoopConfig
     public bool ShowSpecialNumberMessages { get; set; } = true;
     public int SecondsToHideTheMessageBoxIn { get; set; } = 4;
 
+    public const int MaxMessageLength = 100;
+    /// <summary>Checked in order; the first match wins. Absent from older files, so the defaults apply.</summary>
+    public List<SpecialNumber> SpecialNumbers { get; set; } = SpecialNumber.Defaults();
+
     // Optional extras (absent from older files; defaults apply).
     /// <summary>Avatar parameter that goes true when the avatar is booped.</summary>
     public string BoopParameter { get; set; } = "OSCBoop";
@@ -29,7 +33,30 @@ public sealed class BoopConfig
         if (ResetDailyBoopsAt is < 0 or > 23) errors.Add("Daily reset hour must be 0-23.");
         if (SecondsToHideTheMessageBoxIn is < 1 or > 120) errors.Add("Hide-after seconds must be 1-120.");
         if (string.IsNullOrWhiteSpace(BoopParameter) || BoopParameter.Contains('/')) errors.Add("Boop parameter must be a plain parameter name (no slashes).");
+        ValidateSpecialNumbers(errors);
         return errors;
+    }
+
+    private void ValidateSpecialNumbers(List<string> errors)
+    {
+        if (SpecialNumbers is null || SpecialNumbers.Any(r => r is null)) { errors.Add("The special numbers list is damaged."); return; }
+        var seen = new HashSet<string>();
+        foreach (var rule in SpecialNumbers)
+        {
+            var ending = rule.Ending ?? "";
+            if (ending.Length is < 1 or > 18 || !ending.All(char.IsAsciiDigit))
+                errors.Add($"Special number '{ending}' must be 1 to 18 digits.");
+            else if (!seen.Add(ending)) errors.Add($"Special number {ending} is listed twice.");
+            if (string.IsNullOrWhiteSpace(rule.Message)) errors.Add($"Special number '{ending}' needs a message.");
+            else if (rule.Message.Length > MaxMessageLength) errors.Add($"The message for '{ending}' is longer than {MaxMessageLength} characters.");
+        }
+    }
+
+    public BoopConfig Clone()
+    {
+        var copy = new BoopConfig { Version = Version };
+        copy.CopyFrom(this);
+        return copy;
     }
 
     /// <summary>True if applying <paramref name="other"/> needs a restart (socket settings changed).</summary>
@@ -45,5 +72,6 @@ public sealed class BoopConfig
         ShowSpecialNumberMessages = other.ShowSpecialNumberMessages;
         SecondsToHideTheMessageBoxIn = other.SecondsToHideTheMessageBoxIn;
         BoopParameter = other.BoopParameter;
+        SpecialNumbers = other.SpecialNumbers.Select(r => new SpecialNumber { Ending = r.Ending, Message = r.Message }).ToList();
     }
 }

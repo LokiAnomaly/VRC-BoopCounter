@@ -16,6 +16,12 @@
             <TextBlock Style="{StaticResource Glyph}" Text="&#xE80F;" Margin="0,0,12,0"/><TextBlock Text="Counter"/>
           </StackPanel>
         </ListBoxItem>
+        <ListBoxItem x:Name="SpecialLink" Style="{StaticResource PageLink}" AutomationProperties.Name="Special numbers"
+                     Visibility="Collapsed">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE734;" Margin="0,0,12,0"/><TextBlock Text="Special numbers"/>
+          </StackPanel>
+        </ListBoxItem>
         <ListBoxItem Style="{StaticResource PageLink}" AutomationProperties.Name="Settings">
           <StackPanel Orientation="Horizontal">
             <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" Margin="0,0,12,0"/><TextBlock Text="Settings"/>
@@ -102,6 +108,50 @@
                 </StackPanel>
               </DockPanel>
             </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <CheckBox x:Name="Special" Content="Special number messages" Click="OnSpecialToggled"/>
+                <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0"
+                           Text="Adds a message to the chatbox on certain counts. Edit them on the Special numbers page."/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <StackPanel x:Name="SpecialPage" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Special numbers"/>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
+                           Text="A message is shown when today's count or the total ends with the number. Today's count is checked first, and the first match in the list wins."/>
+                <Grid Margin="0,0,0,4">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
+                  <TextBlock Style="{StaticResource Heading}" Text="Ends with"/>
+                  <TextBlock Grid.Column="1" Style="{StaticResource Heading}" Text="Message"/>
+                </Grid>
+                <ItemsControl x:Name="Rules" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
+                        <TextBox Margin="0,0,8,0" MaxLength="18" AutomationProperties.Name="Ends with"
+                                 Text="{Binding Ending, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Column="1" MaxLength="100" AutomationProperties.Name="Message"
+                                 Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Button Grid.Column="2" Margin="8,0,0,0" Click="OnRemoveRule" ToolTip="Remove"
+                                AutomationProperties.Name="Remove">
+                          <TextBlock Style="{StaticResource Glyph}" FontSize="14" Text="&#xE74D;"/>
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button HorizontalAlignment="Left" Click="OnAddRule" Content="Add number"/>
+              </StackPanel>
+            </Border>
+            <WrapPanel Margin="0,8,0,0">
+              <Button MinWidth="120" Margin="0,0,8,0" Style="{DynamicResource AccentButtonStyle}" Click="OnSaveRules" Content="Save"/>
+              <Button Click="OnDefaultRules" Content="Restore defaults"/>
+            </WrapPanel>
           </StackPanel>
 
           <StackPanel x:Name="SettingsPage" Visibility="Collapsed">
@@ -161,9 +211,6 @@
                   <TextBox x:Name="BoopParameter" Margin="0,8,0,0" AutomationProperties.Name="Avatar boop parameter"/>
                 </StackPanel>
               </Border>
-            <Border Style="{StaticResource Card}">
-              <CheckBox x:Name="Special" Content="Special messages on certain numbers (420, 69, 621)"/>
-            </Border>
             <Button HorizontalAlignment="Left" MinWidth="120" Margin="0,8,0,0"
                     Style="{DynamicResource AccentButtonStyle}" Click="OnSave" Content="Save"/>
           </StackPanel>

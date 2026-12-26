@@ -11,6 +11,7 @@ public partial class MainWindow : Window
 {
     private readonly ObservableCollection<string> _log = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly ObservableCollection<SpecialNumberRow> _rules = new();
     private AppController? _app;
     private string _dataFolder = AppContext.BaseDirectory;
 
@@ -18,6 +19,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         LogList.ItemsSource = _log;
+        Rules.ItemsSource = _rules;
         VersionText.Text = $"Boop Counter {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
         Nav.SelectedIndex = 0;
         Loaded += OnLoaded;
@@ -56,6 +58,8 @@ public partial class MainWindow : Window
         _app.Logged += AddLog;
         _app.Failed += () => ShowInfo(_app.Error!, "SystemFillColorCriticalBackgroundBrush", retry: true);
         FillSettings(_app.Config);
+        FillRules(_app.Config.SpecialNumbers);
+        ShowSpecialState();
         await _app.StartAsync();
         _timer.Tick += (_, _) => Refresh();
         _timer.Start();
@@ -126,7 +130,6 @@ public partial class MainWindow : Window
         ResetHour.Text = c.ResetDailyBoopsAt.ToString();
         HideAfter.Text = c.SecondsToHideTheMessageBoxIn.ToString();
         BoopParameter.Text = c.BoopParameter;
-        Special.IsChecked = c.ShowSpecialNumberMessages;
     }
 
     private async void OnSave(object sender, RoutedEventArgs e)
@@ -134,25 +137,77 @@ public partial class MainWindow : Window
         if (_app == null) return;
         // Anything that is not a number becomes -1, which validation rejects with a readable message.
         static int Number(TextBox box) => int.TryParse(box.Text.Trim(), out var n) ? n : -1;
-        var incoming = new BoopConfig
-        {
-            ReceiveAddress = ReceiveAddress.Text.Trim(),
-            ReceivePort = Number(ReceivePort),
-            SendAddress = SendAddress.Text.Trim(),
-            SendPort = Number(SendPort),
-            ResetDailyBoopsAt = Number(ResetHour),
-            SecondsToHideTheMessageBoxIn = Number(HideAfter),
-            BoopParameter = BoopParameter.Text.Trim(),
-            ShowSpecialNumberMessages = Special.IsChecked == true,
-        };
+        var incoming = _app.Config.Clone();
+        incoming.ReceiveAddress = ReceiveAddress.Text.Trim();
+        incoming.ReceivePort = Number(ReceivePort);
+        incoming.SendAddress = SendAddress.Text.Trim();
+        incoming.SendPort = Number(SendPort);
+        incoming.ResetDailyBoopsAt = Number(ResetHour);
+        incoming.SecondsToHideTheMessageBoxIn = Number(HideAfter);
+        incoming.BoopParameter = BoopParameter.Text.Trim();
+        await ApplyAsync(incoming, "Settings saved.");
+    }
+
+    // ---- special numbers ----
+
+    private void FillRules(IEnumerable<SpecialNumber>? rules)
+    {
+        _rules.Clear();
+        foreach (var r in rules ?? [])
+            if (r != null) _rules.Add(new SpecialNumberRow { Ending = r.Ending, Message = r.Message });
+    }
+
+    /// <summary>The switch on the counter page also decides whether the sidebar entry is shown.</summary>
+    private void ShowSpecialState()
+    {
+        var on = _app?.Config.ShowSpecialNumberMessages == true;
+        Special.IsChecked = on;
+        SpecialLink.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void OnSpecialToggled(object sender, RoutedEventArgs e)
+    {
+        if (_app == null) return;
+        var incoming = _app.Config.Clone();
+        incoming.ShowSpecialNumberMessages = Special.IsChecked == true;
+        await ApplyAsync(incoming, null);
+        ShowSpecialState();
+    }
+
+    private void OnAddRule(object sender, RoutedEventArgs e) => _rules.Add(new SpecialNumberRow());
+
+    private void OnRemoveRule(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is SpecialNumberRow row) _rules.Remove(row);
+    }
+
+    private void OnDefaultRules(object sender, RoutedEventArgs e)
+    {
+        FillRules(SpecialNumber.Defaults());
+        ShowInfo("Defaults restored. Press Save to keep them.", "SystemFillColorCautionBackgroundBrush");
+    }
+
+    private async void OnSaveRules(object sender, RoutedEventArgs e)
+    {
+        if (_app == null) return;
+        var incoming = _app.Config.Clone();
+        incoming.SpecialNumbers = _rules
+            .Select(r => new SpecialNumber { Ending = r.Ending.Trim(), Message = r.Message.Trim() })
+            .ToList();
+        await ApplyAsync(incoming, "Special numbers saved.");
+    }
+
+    private async Task ApplyAsync(BoopConfig incoming, string? success)
+    {
+        if (_app == null) return;
         InfoBar.Visibility = Visibility.Collapsed;
         try
         {
             var errors = await _app.ApplyAsync(incoming);
             if (errors.Count > 0)
                 ShowInfo(string.Join("\n", errors), "SystemFillColorCriticalBackgroundBrush");
-            else if (_app.Error == null)
-                ShowInfo("Settings saved.", "SystemFillColorSuccessBackgroundBrush");
+            else if (_app.Error == null && success != null)
+                ShowInfo(success, "SystemFillColorSuccessBackgroundBrush");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -182,7 +237,7 @@ public partial class MainWindow : Window
 
     private void OnNavigate(object sender, SelectionChangedEventArgs e)
     {
-        UIElement[] pages = [CounterPage, SettingsPage, ActivityPage, AboutPage];
+        UIElement[] pages = [CounterPage, SpecialPage, SettingsPage, ActivityPage, AboutPage];
         for (var i = 0; i < pages.Length; i++)
             pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
     }

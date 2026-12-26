@@ -75,7 +75,7 @@ public sealed class BoopService : IAsyncDisposable
         _statsStore.Save(stats);
         _log($"Boop! today={stats.DailyBoops} total={stats.LifetimeBoops}");
         if (_paused) return;
-        SendChat(ChatboxFormatter.Format(stats, _config.ShowSpecialNumberMessages));
+        SendChat(ChatboxFormatter.Format(stats, _config.ShowSpecialNumberMessages, _config.SpecialNumbers));
         ScheduleHide();
     }
 
