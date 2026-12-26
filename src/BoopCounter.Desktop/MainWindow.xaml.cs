@@ -187,6 +187,10 @@ public partial class MainWindow : Window
             pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    private void OnOpenProject(object sender, RoutedEventArgs e) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            "https://github.com/LokiAnomaly/VRC-BoopCounter") { UseShellExecute = true });
+
     private void OnOpenData(object sender, RoutedEventArgs e) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_dataFolder) { UseShellExecute = true });
 }

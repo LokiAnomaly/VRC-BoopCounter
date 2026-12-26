@@ -184,8 +184,16 @@
             </Border>
             <Border Style="{StaticResource Card}">
               <StackPanel>
-                <TextBlock Style="{StaticResource Heading}" Text="License"/>
-                <TextBlock Style="{StaticResource Note}" Text="Open source under GPL-3.0-or-later, without any warranty. Not affiliated with VRChat."/>
+                <TextBlock Style="{StaticResource Heading}" Text="Made by Loki &#x394;&#x2207;&#x2206; (LokiAnomaly)"/>
+                <TextBlock Style="{StaticResource Note}" Text="Copyright © 2026 LokiAnomaly. Open source under GPL-3.0-or-later, without any warranty. Not affiliated with VRChat."/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource Heading}" Text="Project"/>
+                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8" Text="Source code, releases and issue tracker"/>
+                <Button HorizontalAlignment="Left" Style="{DynamicResource AccentButtonStyle}" Click="OnOpenProject"
+                        AutomationProperties.Name="Open the project on GitHub" Content="github.com/LokiAnomaly/VRC-BoopCounter"/>
               </StackPanel>
             </Border>
             <Border Style="{StaticResource Card}">

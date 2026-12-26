@@ -10,7 +10,7 @@ it contains no code from the original app.
 
 ## Use
 
-1. Download `BoopCounter-<version>.zip` from the Releases page and unzip it.
+1. Download `BoopCounter-<version>.zip` from the [Releases page](https://github.com/LokiAnomaly/VRC-BoopCounter/releases) and unzip it.
    The `-small` zip needs the .NET Desktop Runtime 10 or newer; the other one needs nothing installed.
 2. To keep your counts, copy your `boop_config.json` and `boops.json` next to `BoopCounter.exe`
    (keep a backup first).
@@ -41,7 +41,9 @@ Pushing a tag such as `v1.0.0` also creates a release with both zips:
 
 ## License
 
-Copyright (C) 2026 the BoopCounter contributors.
+Copyright (C) 2026 Loki Δ∇∆ (LokiAnomaly).
+
+Project page: <https://github.com/LokiAnomaly/VRC-BoopCounter>
 
 This program is free software: you can redistribute it and/or modify it under the terms of the
 GNU General Public License, version 3 or (at your option) any later version. It is distributed

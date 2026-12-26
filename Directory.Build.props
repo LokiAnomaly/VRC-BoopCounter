@@ -5,5 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Version>1.0.0</Version>
+    <Authors>Loki Δ∇∆ (LokiAnomaly)</Authors>
+    <Copyright>Copyright © 2026 Loki Δ∇∆ (LokiAnomaly)</Copyright>
+    <RepositoryUrl>https://github.com/LokiAnomaly/VRC-BoopCounter</RepositoryUrl>
   </PropertyGroup>
 </Project>
