@@ -334,7 +334,7 @@ Test("Combo: counts only boops inside the time window", () =>
         HoldSeconds = 0,
         ComboMessages = [new ComboMessage { Boops = 5, Message = "Combo!" }]
     };
-    for (var i = 0; i < 5; i++) { combo.Register(cfg); time.Seconds += 3; } // at 0, 3, 6, 9, 12; now 15
+    for (var i = 0; i < 5; i++) { combo.Register(cfg); time.Seconds += 2; } // at 0, 2, 4, 6, 8; now 10
     Eq(5, combo.GetActiveCombo(cfg)?.Count ?? 0, "running combo before hold expiry");
 
     cfg = new BoopConfig
