@@ -45,8 +45,8 @@ because the port is in use), the window is shown anyway.
 ## Special numbers
 
 Turn on **Special number messages** on the Counter page to show the **Special numbers** page. Each entry adds a
-message to the chatbox when today's count or the total ends with those digits. Today's count is checked first and
-the first match in the list wins. The list is saved as `special_numbers` in `boop_config.json`.
+message to the chatbox when today's count or the total ends with those digits. Today's count is checked first. If
+several entries match, the longest number wins, so the order of the list does not matter. The list is saved as `special_numbers` in `boop_config.json`.
 
 ## Combo messages
 

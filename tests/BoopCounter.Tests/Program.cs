@@ -357,6 +357,22 @@ Test("Combo: settings are validated, copied and off by default", () =>
     Eq(2, copy.ComboSeconds); Eq(3, copy.ComboMessages.Count);
 });
 
+Test("Special numbers: the longest ending wins, in any order", () =>
+{
+    List<SpecialNumber> rules =
+    [
+        new() { Ending = "69", Message = "short" }, new() { Ending = "42069", Message = "long" },
+        new() { Ending = "8008", Message = "four" }, new() { Ending = "5318008", Message = "seven" },
+    ];
+    foreach (var list in new[] { rules, Enumerable.Reverse(rules).ToList() })
+    {
+        Eq("long", ChatboxFormatter.SpecialNote(142069, list));
+        Eq("short", ChatboxFormatter.SpecialNote(169, list));
+        Eq("seven", ChatboxFormatter.SpecialNote(5318008, list));
+        Eq("four", ChatboxFormatter.SpecialNote(18008, list));
+    }
+});
+
 Console.WriteLine($"\n{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 

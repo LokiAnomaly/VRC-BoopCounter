@@ -26,7 +26,7 @@ public sealed class BoopConfig
     public const int ChatboxLimit = 144;
 
     public const int MaxMessageLength = 100;
-    /// <summary>Checked in order; the first match wins. Absent from older files, so the defaults apply.</summary>
+    /// <summary>The longest matching ending wins. Absent from older files, so the defaults apply.</summary>
     public List<SpecialNumber> SpecialNumbers { get; set; } = SpecialNumber.Defaults();
 
     /// <summary>Off by default, so that the chatbox only changes when asked for.</summary>

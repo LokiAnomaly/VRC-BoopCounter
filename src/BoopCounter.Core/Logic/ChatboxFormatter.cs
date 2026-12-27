@@ -29,10 +29,14 @@ public static class ChatboxFormatter
         rules.Where(r => count >= r.Boops).MaxBy(r => r.Boops)?.Message
             .Replace("{combo}", count.ToString(CultureInfo.InvariantCulture));
 
-    /// <summary>The message of the first rule whose digits the count ends with, or null.</summary>
+    /// <summary>
+    /// The message of the longest ending the count has, or null. The longest one, so that for example
+    /// 42069 is not taken by 69, whatever the order of the list.
+    /// </summary>
     public static string? SpecialNote(long n, IReadOnlyList<SpecialNumber>? rules = null)
     {
         var digits = n.ToString(CultureInfo.InvariantCulture);
-        return (rules ?? DefaultRules).FirstOrDefault(r => digits.EndsWith(r.Ending, StringComparison.Ordinal))?.Message;
+        return (rules ?? DefaultRules).Where(r => digits.EndsWith(r.Ending, StringComparison.Ordinal))
+            .MaxBy(r => r.Ending.Length)?.Message;
     }
 }

@@ -187,7 +187,7 @@
             <Border Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
-                           Text="A message is shown when today's count or the total ends with the number. Today's count is checked first, and the first match in the list wins."/>
+                           Text="A message is shown when today's count or the total ends with the number. Today's count is checked first. If several numbers match, the longest one wins, so the order does not matter."/>
                 <Grid Margin="0,0,0,4">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
                   <TextBlock Style="{StaticResource Heading}" Text="Ends with"/>
