@@ -23,6 +23,18 @@ public sealed class ComboTracker
 
     public readonly record struct ComboState(int Count, TimeSpan? RemainingHold);
 
+    /// <summary>Current boop count in the active combo, or 0 if none is active.</summary>
+    public int Count
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _runningCount;
+            }
+        }
+    }
+
     /// <summary>Call once for every counted boop.</summary>
     public ComboState? Register(BoopConfig config)
     {
@@ -93,7 +105,7 @@ public sealed class ComboTracker
         }
     }
 
-    private void PruneWindowLocked(double comboSeconds, long now)
+    private void PruneWindowLocked(int comboSeconds, long now)
     {
         if (comboSeconds <= 0)
         {
@@ -122,16 +134,16 @@ public sealed class ComboTracker
 
     private static int GetStartThreshold(BoopConfig config)
     {
-        if (config.ComboMessages.Count == 0)
+        if (config.ComboMessages is null || config.ComboMessages.Count == 0)
             return int.MaxValue;
 
         int min = int.MaxValue;
-        foreach (ComboMessage entry in config.ComboMessages)
+        foreach (var rule in config.ComboMessages)
         {
-            if (entry.Threshold < min)
-                min = entry.Threshold;
+            if (rule is not null && rule.Boops < min)
+                min = rule.Boops;
         }
 
-        return Math.Max(1, min);
+        return min == int.MaxValue ? int.MaxValue : Math.Max(1, min);
     }
 }
