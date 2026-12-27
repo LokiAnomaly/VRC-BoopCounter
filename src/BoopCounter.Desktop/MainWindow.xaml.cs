@@ -272,6 +272,13 @@ public partial class MainWindow : Window
         ChatText.Text = c.ChatboxTemplate;
         Tray.IsChecked = c.MinimizeToTray;
         StartTray.IsChecked = c.StartMinimized;
+        XsOn.IsChecked = c.XsOverlayEnabled;
+        XsSound.IsChecked = c.XsOverlaySound;
+        OvrOn.IsChecked = c.OvrToolkitEnabled;
+        OvrWrist.IsChecked = c.OvrToolkitWrist;
+        NotifySpecial.IsChecked = c.OverlaySpecial;
+        NotifyCombo.IsChecked = c.OverlayCombo;
+        NotifyEvery.IsChecked = c.OverlayEveryBoop;
     }
 
     private async void OnSave(object sender, RoutedEventArgs e)
@@ -290,7 +297,27 @@ public partial class MainWindow : Window
         incoming.ChatboxTemplate = ChatText.Text.Replace("\r\n", "\n");
         incoming.MinimizeToTray = Tray.IsChecked == true;
         incoming.StartMinimized = StartTray.IsChecked == true;
+        incoming.XsOverlayEnabled = XsOn.IsChecked == true;
+        incoming.XsOverlaySound = XsSound.IsChecked == true;
+        incoming.OvrToolkitEnabled = OvrOn.IsChecked == true;
+        incoming.OvrToolkitWrist = OvrWrist.IsChecked == true;
+        incoming.OverlaySpecial = NotifySpecial.IsChecked == true;
+        incoming.OverlayCombo = NotifyCombo.IsChecked == true;
+        incoming.OverlayEveryBoop = NotifyEvery.IsChecked == true;
         await ApplyAsync(incoming, "Settings saved.");
+    }
+
+    private async void OnTestXsOverlay(object sender, RoutedEventArgs e) =>
+        await ShowTestAsync("XSOverlay", _app.TestXsOverlayAsync(XsSound.IsChecked == true));
+
+    private async void OnTestOvrToolkit(object sender, RoutedEventArgs e) =>
+        await ShowTestAsync("OVR Toolkit", _app.TestOvrToolkitAsync(OvrWrist.IsChecked == true));
+
+    private async Task ShowTestAsync(string name, Task<bool> test)
+    {
+        InfoBar.Visibility = Visibility.Collapsed;
+        if (await test) ShowInfo($"Sent to {name}.", "SystemFillColorSuccessBackgroundBrush");
+        else ShowInfo($"{name} could not be reached. Is it running?", "SystemFillColorCriticalBackgroundBrush");
     }
 
     // ---- special numbers ----

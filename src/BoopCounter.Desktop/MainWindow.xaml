@@ -334,6 +334,30 @@
               </Border>
               <Border Style="{StaticResource Card}">
                 <StackPanel>
+                  <TextBlock Style="{StaticResource Heading}" Text="Headset notifications"/>
+                  <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8" TextWrapping="Wrap"
+                             Text="Pop-ups that only you see. The overlay program has to be running."/>
+
+                  <CheckBox x:Name="XsOn" Content="XSOverlay"/>
+                  <StackPanel Margin="28,0,0,0" IsEnabled="{Binding IsChecked, ElementName=XsOn}">
+                    <CheckBox x:Name="XsSound" Margin="0,8,0,0" Content="Play a sound"/>
+                    <Button HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnTestXsOverlay" Content="Test XSOverlay"/>
+                  </StackPanel>
+
+                  <CheckBox x:Name="OvrOn" Margin="0,12,0,0" Content="OVR Toolkit"/>
+                  <StackPanel Margin="28,0,0,0" IsEnabled="{Binding IsChecked, ElementName=OvrOn}">
+                    <CheckBox x:Name="OvrWrist" Margin="0,8,0,0" Content="Also on the wrist (stays until you close it)"/>
+                    <Button HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnTestOvrToolkit" Content="Test OVR Toolkit"/>
+                  </StackPanel>
+
+                  <TextBlock Style="{StaticResource Heading}" Margin="0,16,0,0" Text="Notify me"/>
+                  <CheckBox x:Name="NotifySpecial" Margin="0,8,0,0" Content="On special numbers"/>
+                  <CheckBox x:Name="NotifyCombo" Margin="0,8,0,0" Content="On a new combo level"/>
+                  <CheckBox x:Name="NotifyEvery" Margin="0,8,0,0" Content="On every boop"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
                   <CheckBox x:Name="Tray" Content="Minimize to the notification area (tray)"/>
                   <CheckBox x:Name="StartTray" Margin="0,8,0,0" Content="Start minimized to the notification area"/>
                   <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" TextWrapping="Wrap"

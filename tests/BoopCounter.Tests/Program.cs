@@ -373,6 +373,80 @@ Test("Special numbers: the longest ending wins, in any order", () =>
     }
 });
 
+Test("Overlay: nothing unless turned on; special numbers and new combo levels only", () =>
+{
+    var c = new BoopConfig { ShowComboMessages = true };
+    var alerts = new OverlayAlerts();
+    var plain = new BoopStats { DailyBoops = 3, LifetimeBoops = 3 };
+    Eq(null, alerts.ForBoop(c, new BoopStats { DailyBoops = 69 }, 1), "off");
+    c.XsOverlayEnabled = true;
+    Eq(null, alerts.ForBoop(c, plain, 1), "ordinary boop");
+    Eq("Nice.", alerts.ForBoop(c, new BoopStats { DailyBoops = 69, LifetimeBoops = 70 }, 1)!.Title);
+    Eq("Boop combo x5!", alerts.ForBoop(c, plain, 5)!.Title);
+    Eq(null, alerts.ForBoop(c, plain, 6), "same level");
+    Eq("BOOP OVERLOAD x10!", alerts.ForBoop(c, plain, 10)!.Title);
+    Eq(null, alerts.ForBoop(c, plain, 9), "slipped down");
+    Eq(null, alerts.ForBoop(c, plain, 10), "back up");
+    Eq(null, alerts.ForBoop(c, plain, 1), "combo over");
+    Eq("Boop combo x5!", alerts.ForBoop(c, plain, 5)!.Title, "new combo");
+    c.OverlayEveryBoop = true;
+    Eq("Boop!", alerts.ForBoop(c, plain, 1)!.Title);
+});
+
+await TestAsync("Overlay: speaks the WebSocket API, and survives XSOverlay being closed", async () =>
+{
+    const string url = "http://127.0.0.1:19130/";
+    var log = new List<string>();
+    await using var client = new OverlayClient("XSOverlay", "ws://127.0.0.1:19130/?client=Test", n => Overlays.XsOverlay(n, false), log.Add);
+    True(!await client.Send(new OverlayNotification("a", "b")), "nothing listening");
+    True(!await client.Send(new OverlayNotification("a", "b")), "still nothing");
+    Eq(1, log.Count, "reported once");
+
+    using var server = new HttpListener();
+    server.Prefixes.Add(url);
+    server.Start();
+    var accept = Task.Run(async () =>
+    {
+        var context = await server.GetContextAsync();
+        var socket = (await context.AcceptWebSocketAsync(null)).WebSocket;
+        var buffer = new byte[4096];
+        var got = await socket.ReceiveAsync(buffer, CancellationToken.None);
+        return System.Text.Encoding.UTF8.GetString(buffer, 0, got.Count);
+    });
+    True(await client.Send(new OverlayNotification("Nice.", "Today: 69")).WaitAsync(TimeSpan.FromSeconds(10)), "sent");
+    using var message = System.Text.Json.JsonDocument.Parse(await accept.WaitAsync(TimeSpan.FromSeconds(10)));
+    Eq("xsoverlay", message.RootElement.GetProperty("target").GetString());
+    Eq("SendNotification", message.RootElement.GetProperty("command").GetString());
+    using var data = System.Text.Json.JsonDocument.Parse(message.RootElement.GetProperty("jsonData").GetString()!);
+    Eq("Nice.", data.RootElement.GetProperty("title").GetString());
+    Eq("Today: 69", data.RootElement.GetProperty("content").GetString());
+    Eq("", data.RootElement.GetProperty("audioPath").GetString(), "silent");
+    server.Stop();
+});
+
+Test("Overlay: OVR Toolkit messages; only notable boops reach the wrist", () =>
+{
+    static System.Text.Json.JsonElement Parse(string text) => System.Text.Json.JsonDocument.Parse(text).RootElement.Clone();
+    static System.Text.Json.JsonElement[] Messages(OverlayNotification n, bool wrist) =>
+        Overlays.OvrToolkit(n, wrist).Select(b => Parse(System.Text.Encoding.UTF8.GetString(b))).ToArray();
+
+    var note = new OverlayNotification("Nice.", "Today: 69");
+    var both = Messages(note, true);
+    Eq(2, both.Length);
+    Eq("SendNotification", both[0].GetProperty("messageType").GetString());
+    var hud = Parse(both[0].GetProperty("json").GetString()!);
+    Eq("Nice.", hud.GetProperty("title").GetString());
+    Eq("Today: 69", hud.GetProperty("body").GetString());
+    True(hud.GetProperty("icon").GetBytesFromBase64() is [0x89, (byte)'P', (byte)'N', (byte)'G', ..], "PNG icon");
+    Eq("SendWristNotification", both[1].GetProperty("messageType").GetString());
+    Eq("Nice. - Today: 69", Parse(both[1].GetProperty("json").GetString()!).GetProperty("body").GetString());
+    Eq(1, Messages(note, false).Length, "wrist off");
+    Eq(1, Messages(note with { Notable = false }, true).Length, "ordinary boop");
+
+    var c = new BoopConfig { OvrToolkitEnabled = true, OverlayEveryBoop = true };
+    Eq(false, new OverlayAlerts().ForBoop(c, new BoopStats { DailyBoops = 3, LifetimeBoops = 3 }, 1)!.Notable);
+});
+
 Console.WriteLine($"\n{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 

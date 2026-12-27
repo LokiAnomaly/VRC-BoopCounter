@@ -27,6 +27,9 @@ public sealed class AppController : IAsyncDisposable
     private bool _paused;
     private readonly AvatarState _avatar = new();
     private readonly ComboTracker _combo = new(); // kept when the service restarts
+    private readonly OverlayAlerts _alerts = new();
+    private OverlayClient? _xsOverlay;
+    private OverlayClient? _ovrToolkit;
     private readonly string _oscRoot;
     private (string? Id, long ReadAt, AvatarOscConfig? Config) _avatarFile;
 
@@ -73,7 +76,8 @@ public sealed class AppController : IAsyncDisposable
         if (problems.Count > 0) { Fail(string.Join(" ", problems)); return; }
         try
         {
-            _service = new BoopService(Config, Tracker, _statsStore, Log, _avatar, _combo);
+            _service = new BoopService(Config, Tracker, _statsStore, Log, _avatar, _combo, _alerts,
+                Notify);
         }
         catch (SocketException e)
         {
@@ -119,6 +123,35 @@ public sealed class AppController : IAsyncDisposable
         catch (SocketException e) { Log("Could not reach VRChat: " + e.Message); return false; }
         Log("Sent the current count to the chatbox");
         return true;
+    }
+
+    private OverlayClient XsOverlay => _xsOverlay ??= new OverlayClient("XSOverlay", Overlays.XsOverlayAddress,
+        note => Overlays.XsOverlay(note, Config.XsOverlaySound), Log);
+
+    private OverlayClient OvrToolkit => _ovrToolkit ??= new OverlayClient("OVR Toolkit", Overlays.OvrToolkitAddress,
+        note => Overlays.OvrToolkit(note, Config.OvrToolkitWrist), Log);
+
+    private void Notify(OverlayNotification note)
+    {
+        if (Config.XsOverlayEnabled) _ = XsOverlay.Send(note);
+        if (Config.OvrToolkitEnabled) _ = OvrToolkit.Send(note);
+    }
+
+    private const string TestText = "This is a test from Boop Counter.";
+
+    /// <summary>False if XSOverlay could not be reached.</summary>
+    public Task<bool> TestXsOverlayAsync(bool sound) =>
+        TestAsync("XSOverlay", Overlays.XsOverlayAddress, note => Overlays.XsOverlay(note, sound));
+
+    /// <summary>False if OVR Toolkit could not be reached.</summary>
+    public Task<bool> TestOvrToolkitAsync(bool wrist) =>
+        TestAsync("OVR Toolkit", Overlays.OvrToolkitAddress, note => Overlays.OvrToolkit(note, wrist));
+
+    // A client of its own, so that the test uses the choices on screen, saved or not.
+    private async Task<bool> TestAsync(string name, string address, Func<OverlayNotification, IEnumerable<byte[]>> encode)
+    {
+        await using var client = new OverlayClient(name, address, encode, Log);
+        return await client.Send(new OverlayNotification("Boop!", TestText));
     }
 
     public void ResetToday() => Change(Tracker.ResetToday(), "Today's count was reset");
@@ -188,5 +221,10 @@ public sealed class AppController : IAsyncDisposable
         Failed?.Invoke();
     }
 
-    public async ValueTask DisposeAsync() => await StopAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync();
+        if (_xsOverlay != null) await _xsOverlay.DisposeAsync();
+        if (_ovrToolkit != null) await _ovrToolkit.DisposeAsync();
+    }
 }

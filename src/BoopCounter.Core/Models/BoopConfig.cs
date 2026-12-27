@@ -37,6 +37,16 @@ public sealed class BoopConfig
     /// <summary>The highest number of boops reached wins.</summary>
     public List<ComboMessage> ComboMessages { get; set; } = ComboMessage.Defaults();
 
+    /// <summary>Pop-ups in the headset through XSOverlay or OVR Toolkit. Only the wearer sees them.</summary>
+    public bool XsOverlayEnabled { get; set; }
+    public bool XsOverlaySound { get; set; } = true;
+    public bool OvrToolkitEnabled { get; set; }
+    public bool OvrToolkitWrist { get; set; }
+    /// <summary>Which boops get a pop-up, in either program.</summary>
+    public bool OverlayEveryBoop { get; set; }
+    public bool OverlaySpecial { get; set; } = true;
+    public bool OverlayCombo { get; set; } = true;
+
     // Optional extras (absent from older files; defaults apply).
     /// <summary>Avatar parameter that goes true when the avatar is booped.</summary>
     public string BoopParameter { get; set; } = "OSCBoop";
@@ -113,6 +123,10 @@ public sealed class BoopConfig
         StartMinimized = other.StartMinimized;
         ChatboxTemplate = other.ChatboxTemplate;
         ShowComboMessages = other.ShowComboMessages;
+        XsOverlayEnabled = other.XsOverlayEnabled; XsOverlaySound = other.XsOverlaySound;
+        OvrToolkitEnabled = other.OvrToolkitEnabled; OvrToolkitWrist = other.OvrToolkitWrist;
+        OverlayEveryBoop = other.OverlayEveryBoop; OverlaySpecial = other.OverlaySpecial;
+        OverlayCombo = other.OverlayCombo;
         ComboSeconds = other.ComboSeconds;
         ComboMessages = other.ComboMessages.Select(r => new ComboMessage { Boops = r.Boops, Message = r.Message }).ToList();
         SpecialNumbers = other.SpecialNumbers.Select(r => new SpecialNumber { Ending = r.Ending, Message = r.Message }).ToList();

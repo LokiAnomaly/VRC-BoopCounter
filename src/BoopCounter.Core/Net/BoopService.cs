@@ -19,6 +19,8 @@ public sealed class BoopService : IAsyncDisposable
     private readonly IPEndPoint _sendTo;
     private readonly AvatarState _avatar;
     private readonly ComboTracker _combo;
+    private readonly OverlayAlerts _alerts;
+    private readonly Action<OverlayNotification>? _notify;
     private bool _wasBooped;
     private volatile bool _paused;
     private long _lastOscTicks;
@@ -41,8 +43,11 @@ public sealed class BoopService : IAsyncDisposable
     private CancellationTokenSource? _hideTimer;
 
     public BoopService(BoopConfig config, BoopTracker tracker, JsonFileStore<BoopStats> statsStore, Action<string>? log = null,
-                       AvatarState? avatar = null, ComboTracker? combo = null)
+                       AvatarState? avatar = null, ComboTracker? combo = null,
+                       OverlayAlerts? alerts = null, Action<OverlayNotification>? notify = null)
     {
+        _alerts = alerts ?? new OverlayAlerts();
+        _notify = notify;
         _combo = combo ?? new ComboTracker();
         _avatar = avatar ?? new AvatarState();
         _config = config;
@@ -89,6 +94,8 @@ public sealed class BoopService : IAsyncDisposable
         _combo.Register();
         _statsStore.Save(stats);
         _log($"Boop! today={stats.DailyBoops} total={stats.LifetimeBoops}");
+        // Before the pause check: pausing the chat does not concern what only the wearer sees.
+        if (_alerts.ForBoop(_config, stats, _combo.Count(_config.ComboSeconds)) is { } alert) _notify?.Invoke(alert);
         if (_paused) return;
         SendCurrent();
     }

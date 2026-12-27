@@ -54,6 +54,16 @@ Turn on **Combo messages** on the Counter page. When enough boops arrive within 
 of the chatbox text. The defaults are 5 and 10 boops within 10 seconds; numbers, time and messages are editable on the
 Combos page, and `{combo}` shows the current number. All boops count together: VRChat does not say who booped.
 
+## Headset notifications
+
+Under **Settings > Headset notifications**, turn on XSOverlay, OVR Toolkit or both for pop-ups that only you see: on
+special numbers, on reaching a new combo level (both need the matching messages turned on), or on every boop. Press
+**Save** after changing them. They keep working while chat messages are paused.
+
+- XSOverlay: WebSocket API on `ws://127.0.0.1:42070`.
+- OVR Toolkit: WebSocket API on `ws://127.0.0.1:11450/api`. It can also show special numbers and combos on the wrist,
+  where they stay until you close them.
+
 ## Build
 
 Needs Windows and the .NET 10 or 11 SDK.
