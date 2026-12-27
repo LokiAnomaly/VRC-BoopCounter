@@ -231,6 +231,14 @@
             </Border>
             <Border Style="{StaticResource Card}">
               <StackPanel>
+                <TextBlock Style="{StaticResource Heading}" Text="Wait after the last boop (seconds)"/>
+                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8" Text="The combo stays active until this much time passes after the most recent boop (0 to 600; 0 never expires)."/>
+                <TextBox x:Name="HoldSeconds" Width="120" HorizontalAlignment="Left" MaxLength="3"
+                         AutomationProperties.Name="Wait after the last boop in seconds"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
                 <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
                            Text="The message for the highest number reached is shown. {combo} is replaced by the number of boops in the time window."/>
                 <Grid Margin="0,0,0,4">

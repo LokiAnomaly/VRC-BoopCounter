@@ -348,6 +348,31 @@ Test("Combo: counts only boops inside the time window", () =>
     Eq(0, combo.GetActiveCombo(cfg)?.Count ?? 0, "expired after hold time");
 });
 
+Test("Combo: each boop restarts the hold timer", () =>
+{
+    var time = new ManualTime();
+    var combo = new ComboTracker(time);
+    var cfg = new BoopConfig
+    {
+        ComboSeconds = 10,
+        HoldSeconds = 5,
+        ComboMessages = [new ComboMessage { Boops = 2, Message = "Combo!" }]
+    };
+
+    combo.Register(cfg);
+    time.Seconds += 1;
+    Eq(2, combo.Register(cfg)?.Count ?? 0, "combo starts");
+    time.Seconds += 4.5;
+    Eq(2, combo.GetActiveCombo(cfg)?.Count ?? 0, "active until hold duration after last boop");
+
+    time.Seconds += 0.4;
+    Eq(3, combo.Register(cfg)?.Count ?? 0, "boop just before the deadline keeps the combo alive");
+    time.Seconds += 4.9;
+    Eq(3, combo.GetActiveCombo(cfg)?.Count ?? 0, "new boop restarts hold timer");
+    time.Seconds += 0.1;
+    Eq(0, combo.GetActiveCombo(cfg)?.Count ?? 0, "expires at the new deadline");
+});
+
 Test("Combo: the highest reached message goes on top", () =>
 {
     var rules = ComboMessage.Defaults();
@@ -366,8 +391,9 @@ Test("Combo: settings are validated, copied and off by default", () =>
     Eq(0, c.Validate().Count, "defaults valid");
     c.ComboSeconds = 2; c.ComboMessages.Add(new ComboMessage { Boops = 5, Message = "again" });
     Eq(2, c.Validate().Count, "time and duplicate");
+    c.HoldSeconds = 45;
     var copy = c.Clone();
-    Eq(2, copy.ComboSeconds); Eq(3, copy.ComboMessages.Count);
+    Eq(2, copy.ComboSeconds); Eq(45, copy.HoldSeconds); Eq(3, copy.ComboMessages.Count);
 });
 
 Test("Special numbers: the longest ending wins, in any order", () =>
