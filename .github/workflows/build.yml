@@ -45,6 +45,22 @@ jobs:
           Get-Content smoke.log
           if ($p.ExitCode -ne 0) { throw "The app failed to start (exit code $($p.ExitCode))." }
 
+      - name: Check that starting minimized stays out of the window parts
+        shell: pwsh
+        run: |
+          $data = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP tray)
+          $p = Start-Process out/standalone/BoopCounter.exe -PassThru `
+            -ArgumentList "-minimized --config `"$data\boop_config.json`" --boops `"$data\boops.json`""
+          try {
+            Start-Sleep 15
+            $p.Refresh()
+            if ($p.HasExited) { throw "Boop Counter exited." }
+            if ($p.Modules.ModuleName -match 'wpfgfx') { throw "Boop Counter loaded the window parts in the tray." }
+            $private = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$($p.Id)").WorkingSetPrivate
+            Write-Host ("Memory in the tray (private working set): {0:N1} MB" -f ($private / 1MB))
+          }
+          finally { if (-not $p.HasExited) { $p.Kill() } }
+
       - name: Include the license
         run: |
           Copy-Item LICENSE out/standalone

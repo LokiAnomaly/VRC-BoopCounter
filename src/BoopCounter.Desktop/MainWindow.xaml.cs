@@ -5,101 +5,50 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using BoopCounter.Logic;
 using BoopCounter.Models;
-using BoopCounter.Storage;
 
 namespace BoopCounter.Desktop;
 
 public partial class MainWindow : Window
 {
-    private readonly ObservableCollection<string> _log = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly ObservableCollection<SpecialNumberRow> _rules = new();
-    private AppController? _app;
+    private readonly AppController _app;
     private Action? _confirmed;
     private TrayIcon? _tray;
     private WindowState _restoreState = WindowState.Normal;
     private string _chartKey = "";
-    private string _dataFolder = AppContext.BaseDirectory;
-    private readonly string _configPath = PathArg("--config", "boop_config.json");
-    private bool _startHidden;
+    private readonly string _dataFolder;
 
-    public MainWindow()
+    public MainWindow(AppController app, ObservableCollection<string> log, string configPath, string boopsPath)
     {
         InitializeComponent();
-        LogList.ItemsSource = _log;
+        _app = app;
+        _dataFolder = Path.GetDirectoryName(boopsPath)!;
+        DataPath.Text = boopsPath + "\n" + configPath;
+        LogList.ItemsSource = log;
         Rules.ItemsSource = _rules;
         VersionText.Text = $"Boop Counter {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
         Nav.SelectedIndex = 0;
         Loaded += OnLoaded;
         StateChanged += OnStateChanged;
-        Closed += async (_, _) => { _tray?.Dispose(); _timer.Stop(); if (_app != null) await _app.DisposeAsync(); };
-        _startHidden = !App.SmokeTest && (App.StartMinimized || ConfiguredToStartMinimized());
-        if (_startHidden)
-        {
-            // Set before the window is shown, so that it never flashes up.
-            WindowState = WindowState.Minimized;
-            ShowInTaskbar = false;
-        }
-    }
-
-    private static string PathArg(string name, string fallback)
-    {
-        var args = Environment.GetCommandLineArgs();
-        int i = Array.IndexOf(args, name);
-        return i >= 0 && i + 1 < args.Length
-            ? Path.GetFullPath(args[i + 1])
-            : Path.Combine(AppContext.BaseDirectory, fallback);
-    }
-
-    private bool ConfiguredToStartMinimized()
-    {
-        try { return new JsonFileStore<BoopConfig>(_configPath).Load().StartMinimized; }
-        catch (Exception e) when (e is IOException or System.Text.Json.JsonException or UnauthorizedAccessException)
-        {
-            return false; // loading reports the problem properly afterwards
-        }
+        Closed += async (_, _) => { _tray?.Dispose(); _timer.Stop(); await _app.DisposeAsync(); };
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        // Usage: BoopCounter [-minimized] [--config boop_config.json] [--boops boops.json]
-        var config = _configPath;
-        var boops = PathArg("--boops", "boops.json");
-        _dataFolder = Path.GetDirectoryName(boops)!;
-        DataPath.Text = boops + "\n" + config;
-
-        try
-        {
-            _app = new AppController(config, boops);
-        }
-        catch (Exception ex) when (!App.SmokeTest && ex is IOException or InvalidDataException or UnauthorizedAccessException)
-        {
-            MessageBox.Show(this, ex.Message + "\n\nNothing was changed. Fix or restore the file and start again.",
-                "Boop Counter", MessageBoxButton.OK, MessageBoxImage.Error);
-            Close();
-            return;
-        }
-
-        _app.Logged += AddLog;
-        _app.Failed += () => ShowInfo(_app.Error!, "SystemFillColorCriticalBackgroundBrush", retry: true);
-        _tray = new TrayIcon(this, "Boop Counter", RestoreWindow, TrayMenu);
+        _app.Failed += ShowFailure;
+        _tray = new TrayIcon("Boop Counter", RestoreWindow, TrayMenu);
         FillSettings(_app.Config);
         FillRules(_app.Config.SpecialNumbers);
         ShowSpecialState();
-        await _app.StartAsync();
-        _timer.Tick += (_, _) => Refresh();
+        // Already counting if it was running in the tray before the window was opened.
+        if (!_app.Started) await _app.StartAsync();
+        else if (_app.Error != null) ShowFailure();
+        _timer.Tick += (_, _) => Tick();
         _timer.Start();
         Refresh();
 
-        if (_startHidden)
-        {
-            // A start-up error must be seen, so show the window then. Without a tray icon, stay in the taskbar.
-            if (_app.Error != null) WindowState = WindowState.Normal;
-            else if (_tray.Show()) Hide();
-            ShowInTaskbar = true;
-        }
-
-        if (App.SmokeTest)
+        if (Program.SmokeTest)
         {
             // Lay out every page once, so that a broken style or binding shows up.
             for (var i = 0; i < Nav.Items.Count; i++)
@@ -116,10 +65,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private void AddLog(string message)
+    private void ShowFailure() => ShowInfo(_app.Error!, "SystemFillColorCriticalBackgroundBrush", retry: true);
+
+    /// <summary>Redraws while the window is visible; otherwise only the day still has to roll over.</summary>
+    private void Tick()
     {
-        _log.Insert(0, $"{DateTime.Now:HH:mm:ss}  {message}");
-        while (_log.Count > 100) _log.RemoveAt(_log.Count - 1);
+        if (IsVisible) { Refresh(); return; }
+        RollOver();
+    }
+
+    private void RollOver()
+    {
+        try { _app.RollOverIfNeeded(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ShowInfo("Could not save: " + e.Message, "SystemFillColorCriticalBackgroundBrush");
+        }
     }
 
     // ---- tray ----
@@ -128,13 +89,18 @@ public partial class MainWindow : Window
     {
         if (WindowState != WindowState.Minimized) { _restoreState = WindowState; return; }
         // Only hide once the icon is really there, otherwise the window could not be brought back.
-        if (_app?.Config.MinimizeToTray == true && _tray?.Show() == true) Hide();
+        if (_app.Config.MinimizeToTray && _tray?.Show() == true)
+        {
+            Hide();
+            Memory.TrimSoon(() => !IsVisible);
+        }
     }
 
     private void RestoreWindow()
     {
         Show();
         WindowState = _restoreState;
+        Refresh();
         Activate();
         _tray?.Hide();
     }
@@ -186,8 +152,7 @@ public partial class MainWindow : Window
     private void Refresh()
     {
         if (_app == null) return;
-        try { _app.RollOverIfNeeded(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { AddLog("Could not save: " + e.Message); }
+        RollOver();
 
         var s = _app.Tracker.Stats;
         Daily.Text = s.DailyBoops.ToString("N0");

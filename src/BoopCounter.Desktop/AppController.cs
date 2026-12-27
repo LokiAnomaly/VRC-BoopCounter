@@ -36,6 +36,8 @@ public sealed class AppController : IAsyncDisposable
     public string? Error { get; private set; }
 
     public bool Paused => _paused;
+    /// <summary>True once <see cref="StartAsync"/> has been called.</summary>
+    public bool Started { get; private set; }
     public DateTimeOffset? LastOscReceived => _service?.LastOscReceived;
 
     public event Action<string>? Logged;
@@ -63,6 +65,7 @@ public sealed class AppController : IAsyncDisposable
 
     public async Task StartAsync()
     {
+        Started = true;
         await StopAsync();
         Error = null;
         var problems = Config.Validate();
