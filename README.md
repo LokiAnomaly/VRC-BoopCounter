@@ -48,6 +48,12 @@ Turn on **Special number messages** on the Counter page to show the **Special nu
 message to the chatbox when today's count or the total ends with those digits. Today's count is checked first and
 the first match in the list wins. The list is saved as `special_numbers` in `boop_config.json`.
 
+## Combo messages
+
+Turn on **Combo messages** on the Counter page. When enough boops arrive within the time window, a line is put on top
+of the chatbox text. The defaults are 5 and 10 boops within 10 seconds; numbers, time and messages are editable on the
+Combos page, and `{combo}` shows the current number. All boops count together: VRChat does not say who booped.
+
 ## Build
 
 Needs Windows and the .NET 10 or 11 SDK.

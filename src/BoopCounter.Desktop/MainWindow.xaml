@@ -28,6 +28,12 @@
             <TextBlock Style="{StaticResource Glyph}" Text="&#xE734;" Margin="0,0,12,0"/><TextBlock Text="Special numbers"/>
           </StackPanel>
         </ListBoxItem>
+        <ListBoxItem x:Name="ComboLink" Style="{StaticResource PageLink}" AutomationProperties.Name="Combos"
+                     Visibility="Collapsed">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE945;" Margin="0,0,12,0"/><TextBlock Text="Combos"/>
+          </StackPanel>
+        </ListBoxItem>
         <ListBoxItem Style="{StaticResource PageLink}" AutomationProperties.Name="Settings">
           <StackPanel Orientation="Horizontal">
             <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" Margin="0,0,12,0"/><TextBlock Text="Settings"/>
@@ -138,6 +144,13 @@
                            Text="Adds a message to the chatbox on certain counts. Edit them on the Special numbers page."/>
               </StackPanel>
             </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <CheckBox x:Name="Combo" Content="Combo messages" Click="OnComboToggled"/>
+                <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0"
+                           Text="Puts a line on top of the chatbox when boops come quickly. Edit it on the Combos page."/>
+              </StackPanel>
+            </Border>
           </StackPanel>
 
           <StackPanel x:Name="HistoryPage" Visibility="Collapsed">
@@ -203,6 +216,51 @@
             <WrapPanel Margin="0,8,0,0">
               <Button MinWidth="120" Margin="0,0,8,0" Style="{DynamicResource AccentButtonStyle}" Click="OnSaveRules" Content="Save"/>
               <Button Click="OnDefaultRules" Content="Restore defaults"/>
+            </WrapPanel>
+          </StackPanel>
+
+          <StackPanel x:Name="ComboPage" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Combos"/>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource Heading}" Text="Time window in seconds"/>
+                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8" Text="Boops within this time count towards a combo (5 to 120)."/>
+                <TextBox x:Name="ComboSeconds" Width="120" HorizontalAlignment="Left" MaxLength="3"
+                         AutomationProperties.Name="Time window in seconds"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
+                           Text="The message for the highest number reached is shown. {combo} is replaced by the number of boops in the time window."/>
+                <Grid Margin="0,0,0,4">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
+                  <TextBlock Style="{StaticResource Heading}" Text="Boops"/>
+                  <TextBlock Grid.Column="1" Style="{StaticResource Heading}" Text="Message"/>
+                </Grid>
+                <ItemsControl x:Name="Combos" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
+                        <TextBox Margin="0,0,8,0" MaxLength="4" AutomationProperties.Name="Boops"
+                                 Text="{Binding Boops, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Column="1" MaxLength="100" AutomationProperties.Name="Message"
+                                 Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Button Grid.Column="2" Margin="8,0,0,0" Click="OnRemoveCombo" ToolTip="Remove"
+                                AutomationProperties.Name="Remove">
+                          <TextBlock Style="{StaticResource Glyph}" FontSize="14" Text="&#xE74D;"/>
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button HorizontalAlignment="Left" Click="OnAddCombo" Content="Add combo"/>
+              </StackPanel>
+            </Border>
+            <WrapPanel Margin="0,8,0,0">
+              <Button MinWidth="120" Margin="0,0,8,0" Style="{DynamicResource AccentButtonStyle}" Click="OnSaveCombos" Content="Save"/>
+              <Button Click="OnDefaultCombos" Content="Restore defaults"/>
             </WrapPanel>
           </StackPanel>
 

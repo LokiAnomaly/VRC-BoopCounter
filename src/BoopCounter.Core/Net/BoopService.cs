@@ -18,6 +18,7 @@ public sealed class BoopService : IAsyncDisposable
     private readonly UdpClient _sender = new();
     private readonly IPEndPoint _sendTo;
     private readonly AvatarState _avatar;
+    private readonly ComboTracker _combo;
     private bool _wasBooped;
     private volatile bool _paused;
     private long _lastOscTicks;
@@ -40,8 +41,9 @@ public sealed class BoopService : IAsyncDisposable
     private CancellationTokenSource? _hideTimer;
 
     public BoopService(BoopConfig config, BoopTracker tracker, JsonFileStore<BoopStats> statsStore, Action<string>? log = null,
-                       AvatarState? avatar = null)
+                       AvatarState? avatar = null, ComboTracker? combo = null)
     {
+        _combo = combo ?? new ComboTracker();
         _avatar = avatar ?? new AvatarState();
         _config = config;
         _tracker = tracker;
@@ -84,6 +86,7 @@ public sealed class BoopService : IAsyncDisposable
         if (!rising) return;
 
         var stats = _tracker.Register();
+        _combo.Register();
         _statsStore.Save(stats);
         _log($"Boop! today={stats.DailyBoops} total={stats.LifetimeBoops}");
         if (_paused) return;
@@ -95,7 +98,10 @@ public sealed class BoopService : IAsyncDisposable
     {
         _tracker.RollOverIfNeeded();
         SendChat(ChatboxFormatter.Format(_tracker.Stats, _config.ShowSpecialNumberMessages, _config.SpecialNumbers,
-            _config.ChatboxTemplate));
+            _config.ChatboxTemplate,
+            _config.ShowComboMessages
+                ? ChatboxFormatter.ComboLine(_combo.Count(_config.ComboSeconds), _config.ComboMessages)
+                : null));
         ScheduleHide();
     }
 

@@ -324,7 +324,47 @@ Test("App: damaged counter file is left untouched", () =>
     Eq("{oops", File.ReadAllText(bad));
 });
 
+Test("Combo: counts only boops inside the time window", () =>
+{
+    var time = new ManualTime();
+    var combo = new ComboTracker(time);
+    for (var i = 0; i < 5; i++) { combo.Register(); time.Seconds += 3; } // at 0, 3, 6, 9, 12; now 15
+    Eq(3, combo.Count(10), "last 10 s");
+    Eq(5, combo.Count(30), "last 30 s");
+    time.Seconds += 200;
+    Eq(0, combo.Count(120), "all old");
+});
+
+Test("Combo: the highest reached message goes on top", () =>
+{
+    var rules = ComboMessage.Defaults();
+    Eq(null, ChatboxFormatter.ComboLine(4, rules), "below");
+    Eq("Boop combo x7!", ChatboxFormatter.ComboLine(7, rules));
+    Eq("BOOP OVERLOAD x10!", ChatboxFormatter.ComboLine(10, rules));
+    var text = ChatboxFormatter.Format(new BoopStats { DailyBoops = 1 }, false, topLine: "TOP",
+        template: new string('a', 144));
+    True(text.StartsWith("TOP\n") && text.Length == 144, "kept on top");
+});
+
+Test("Combo: settings are validated, copied and off by default", () =>
+{
+    var c = new BoopConfig();
+    Eq(false, c.ShowComboMessages);
+    Eq(0, c.Validate().Count, "defaults valid");
+    c.ComboSeconds = 2; c.ComboMessages.Add(new ComboMessage { Boops = 5, Message = "again" });
+    Eq(2, c.Validate().Count, "time and duplicate");
+    var copy = c.Clone();
+    Eq(2, copy.ComboSeconds); Eq(3, copy.ComboMessages.Count);
+});
+
 Console.WriteLine($"\n{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 
 sealed class FakeTime(DateTimeOffset now) : TimeProvider { public override DateTimeOffset GetUtcNow() => now; }
+
+sealed class ManualTime : TimeProvider
+{
+    public double Seconds;
+    public override long TimestampFrequency => 1000;
+    public override long GetTimestamp() => (long)(Seconds * 1000);
+}

@@ -29,6 +29,14 @@ public sealed class BoopConfig
     /// <summary>Checked in order; the first match wins. Absent from older files, so the defaults apply.</summary>
     public List<SpecialNumber> SpecialNumbers { get; set; } = SpecialNumber.Defaults();
 
+    /// <summary>Off by default, so that the chatbox only changes when asked for.</summary>
+    public bool ShowComboMessages { get; set; }
+    /// <summary>The time within which boops count towards a combo.</summary>
+    public int ComboSeconds { get; set; } = 10;
+    public const int MinComboSeconds = 5, MaxComboSeconds = 120;
+    /// <summary>The highest number of boops reached wins.</summary>
+    public List<ComboMessage> ComboMessages { get; set; } = ComboMessage.Defaults();
+
     // Optional extras (absent from older files; defaults apply).
     /// <summary>Avatar parameter that goes true when the avatar is booped.</summary>
     public string BoopParameter { get; set; } = "OSCBoop";
@@ -47,6 +55,7 @@ public sealed class BoopConfig
         if (string.IsNullOrWhiteSpace(ChatboxTemplate)) errors.Add("The chatbox text cannot be empty.");
         else if (ChatboxTemplate.Length > ChatboxLimit) errors.Add($"The chatbox text is longer than {ChatboxLimit} characters.");
         ValidateSpecialNumbers(errors);
+        ValidateCombos(errors);
         return errors;
     }
 
@@ -62,6 +71,21 @@ public sealed class BoopConfig
             else if (!seen.Add(ending)) errors.Add($"Special number {ending} is listed twice.");
             if (string.IsNullOrWhiteSpace(rule.Message)) errors.Add($"Special number '{ending}' needs a message.");
             else if (rule.Message.Length > MaxMessageLength) errors.Add($"The message for '{ending}' is longer than {MaxMessageLength} characters.");
+        }
+    }
+
+    private void ValidateCombos(List<string> errors)
+    {
+        if (ComboSeconds is < MinComboSeconds or > MaxComboSeconds)
+            errors.Add($"Combo time must be {MinComboSeconds}-{MaxComboSeconds} seconds.");
+        if (ComboMessages is null || ComboMessages.Any(r => r is null)) { errors.Add("The combo list is damaged."); return; }
+        var seen = new HashSet<int>();
+        foreach (var rule in ComboMessages)
+        {
+            if (rule.Boops is < 2 or > 1000) errors.Add("Each combo needs 2 to 1000 boops.");
+            else if (!seen.Add(rule.Boops)) errors.Add($"There are two combo messages for {rule.Boops} boops.");
+            if (string.IsNullOrWhiteSpace(rule.Message)) errors.Add("Every combo needs a message.");
+            else if (rule.Message.Length > MaxMessageLength) errors.Add($"A combo message is longer than {MaxMessageLength} characters.");
         }
     }
 
@@ -88,6 +112,9 @@ public sealed class BoopConfig
         MinimizeToTray = other.MinimizeToTray;
         StartMinimized = other.StartMinimized;
         ChatboxTemplate = other.ChatboxTemplate;
+        ShowComboMessages = other.ShowComboMessages;
+        ComboSeconds = other.ComboSeconds;
+        ComboMessages = other.ComboMessages.Select(r => new ComboMessage { Boops = r.Boops, Message = r.Message }).ToList();
         SpecialNumbers = other.SpecialNumbers.Select(r => new SpecialNumber { Ending = r.Ending, Message = r.Message }).ToList();
     }
 }

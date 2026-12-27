@@ -26,6 +26,7 @@ public sealed class AppController : IAsyncDisposable
     private Task _running = Task.CompletedTask;
     private bool _paused;
     private readonly AvatarState _avatar = new();
+    private readonly ComboTracker _combo = new(); // kept when the service restarts
     private readonly string _oscRoot;
     private (string? Id, long ReadAt, AvatarOscConfig? Config) _avatarFile;
 
@@ -72,7 +73,7 @@ public sealed class AppController : IAsyncDisposable
         if (problems.Count > 0) { Fail(string.Join(" ", problems)); return; }
         try
         {
-            _service = new BoopService(Config, Tracker, _statsStore, Log, _avatar);
+            _service = new BoopService(Config, Tracker, _statsStore, Log, _avatar, _combo);
         }
         catch (SocketException e)
         {

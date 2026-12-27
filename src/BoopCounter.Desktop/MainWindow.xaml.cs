@@ -12,6 +12,7 @@ public partial class MainWindow : Window
 {
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly ObservableCollection<SpecialNumberRow> _rules = new();
+    private readonly ObservableCollection<ComboRow> _combos = new();
     private readonly AppController _app;
     private Action? _confirmed;
     private TrayIcon? _tray;
@@ -27,6 +28,7 @@ public partial class MainWindow : Window
         DataPath.Text = boopsPath + "\n" + configPath;
         LogList.ItemsSource = log;
         Rules.ItemsSource = _rules;
+        Combos.ItemsSource = _combos;
         VersionText.Text = $"Boop Counter {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
         Nav.SelectedIndex = 0;
         Loaded += OnLoaded;
@@ -41,6 +43,8 @@ public partial class MainWindow : Window
         FillSettings(_app.Config);
         FillRules(_app.Config.SpecialNumbers);
         ShowSpecialState();
+        FillCombos(_app.Config.ComboSeconds, _app.Config.ComboMessages);
+        ShowComboState();
         // Already counting if it was running in the tray before the window was opened.
         if (!_app.Started) await _app.StartAsync();
         else if (_app.Error != null) ShowFailure();
@@ -338,6 +342,56 @@ public partial class MainWindow : Window
         await ApplyAsync(incoming, "Special numbers saved.");
     }
 
+    // ---- combos ----
+
+    private void FillCombos(int seconds, IEnumerable<ComboMessage>? combos)
+    {
+        ComboSeconds.Text = seconds.ToString();
+        _combos.Clear();
+        foreach (var c in combos ?? [])
+            if (c != null) _combos.Add(new ComboRow { Boops = c.Boops.ToString(), Message = c.Message });
+    }
+
+    private void ShowComboState()
+    {
+        var on = _app.Config.ShowComboMessages;
+        Combo.IsChecked = on;
+        ComboLink.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void OnComboToggled(object sender, RoutedEventArgs e)
+    {
+        var incoming = _app.Config.Clone();
+        incoming.ShowComboMessages = Combo.IsChecked == true;
+        await ApplyAsync(incoming, null);
+        ShowComboState();
+    }
+
+    private void OnAddCombo(object sender, RoutedEventArgs e) => _combos.Add(new ComboRow());
+
+    private void OnRemoveCombo(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is ComboRow row) _combos.Remove(row);
+    }
+
+    private void OnDefaultCombos(object sender, RoutedEventArgs e)
+    {
+        FillCombos(new BoopConfig().ComboSeconds, ComboMessage.Defaults());
+        ShowInfo("Defaults restored. Press Save to keep them.", "SystemFillColorCautionBackgroundBrush");
+    }
+
+    private async void OnSaveCombos(object sender, RoutedEventArgs e)
+    {
+        // Anything that is not a number becomes -1, which validation rejects with a readable message.
+        static int Number(string text) => int.TryParse(text.Trim(), out var n) ? n : -1;
+        var incoming = _app.Config.Clone();
+        incoming.ComboSeconds = Number(ComboSeconds.Text);
+        incoming.ComboMessages = _combos
+            .Select(r => new ComboMessage { Boops = Number(r.Boops), Message = r.Message.Trim() })
+            .ToList();
+        await ApplyAsync(incoming, "Combos saved.");
+    }
+
     private async Task ApplyAsync(BoopConfig incoming, string? success)
     {
         if (_app == null) return;
@@ -378,7 +432,7 @@ public partial class MainWindow : Window
 
     private void OnNavigate(object sender, SelectionChangedEventArgs e)
     {
-        UIElement[] pages = [CounterPage, HistoryPage, SpecialPage, SettingsPage, ActivityPage, AboutPage];
+        UIElement[] pages = [CounterPage, HistoryPage, SpecialPage, ComboPage, SettingsPage, ActivityPage, AboutPage];
         for (var i = 0; i < pages.Length; i++)
             pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         RefreshChart();

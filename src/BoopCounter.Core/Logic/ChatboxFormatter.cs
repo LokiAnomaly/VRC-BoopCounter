@@ -9,7 +9,7 @@ public static class ChatboxFormatter
     private static readonly IReadOnlyList<SpecialNumber> DefaultRules = SpecialNumber.Defaults();
 
     public static string Format(BoopStats stats, bool showSpecial, IReadOnlyList<SpecialNumber>? rules = null,
-                                string? template = null)
+                                string? template = null, string? topLine = null)
     {
         var text = (template ?? BoopConfig.DefaultChatboxTemplate).Replace("\r\n", "\n")
             .Replace("{today}", stats.DailyBoops.ToString(CultureInfo.InvariantCulture))
@@ -19,8 +19,15 @@ public static class ChatboxFormatter
         // Today's count takes priority over the total.
         if (showSpecial && (SpecialNote(stats.DailyBoops, rules) ?? SpecialNote(stats.LifetimeBoops, rules)) is { } note)
             text += "\n" + note;
+        // On top, so that it is never what gets cut off.
+        if (topLine != null) text = topLine + "\n" + text;
         return text.Length <= BoopConfig.ChatboxLimit ? text : text[..BoopConfig.ChatboxLimit];
     }
+
+    /// <summary>The message of the highest combo that <paramref name="count"/> boops reach, or null.</summary>
+    public static string? ComboLine(int count, IReadOnlyList<ComboMessage> rules) =>
+        rules.Where(r => count >= r.Boops).MaxBy(r => r.Boops)?.Message
+            .Replace("{combo}", count.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>The message of the first rule whose digits the count ends with, or null.</summary>
     public static string? SpecialNote(long n, IReadOnlyList<SpecialNumber>? rules = null)
