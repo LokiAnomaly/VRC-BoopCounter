@@ -52,7 +52,9 @@ several entries match, the longest number wins, so the order of the list does no
 
 Turn on **Combo messages** on the Counter page. When enough boops arrive within the time window, a line is put on top
 of the chatbox text. The defaults are 5 and 10 boops within 10 seconds; numbers, time and messages are editable on the
-Combos page, and `{combo}` shows the current number. All boops count together: VRChat does not say who booped.
+Combos page, and `{combo}` shows the current number. The combo remains active until the configurable hold time has
+passed since the last boop (15 seconds by default; set it to 0 to keep combos active indefinitely). All boops count
+together: VRChat does not say who booped.
 
 ## Headset notifications
 

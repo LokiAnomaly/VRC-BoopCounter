@@ -43,7 +43,7 @@ public partial class MainWindow : Window
         FillSettings(_app.Config);
         FillRules(_app.Config.SpecialNumbers);
         ShowSpecialState();
-        FillCombos(_app.Config.ComboSeconds, _app.Config.ComboMessages);
+        FillCombos(_app.Config.ComboSeconds, _app.Config.HoldSeconds, _app.Config.ComboMessages);
         ShowComboState();
         // Already counting if it was running in the tray before the window was opened.
         if (!_app.Started) await _app.StartAsync();
@@ -371,9 +371,10 @@ public partial class MainWindow : Window
 
     // ---- combos ----
 
-    private void FillCombos(int seconds, IEnumerable<ComboMessage>? combos)
+    private void FillCombos(int seconds, int holdSeconds, IEnumerable<ComboMessage>? combos)
     {
         ComboSeconds.Text = seconds.ToString();
+        HoldSeconds.Text = holdSeconds.ToString();
         _combos.Clear();
         foreach (var c in combos ?? [])
             if (c != null) _combos.Add(new ComboRow { Boops = c.Boops.ToString(), Message = c.Message });
@@ -403,7 +404,8 @@ public partial class MainWindow : Window
 
     private void OnDefaultCombos(object sender, RoutedEventArgs e)
     {
-        FillCombos(new BoopConfig().ComboSeconds, ComboMessage.Defaults());
+        var defaults = new BoopConfig();
+        FillCombos(defaults.ComboSeconds, defaults.HoldSeconds, ComboMessage.Defaults());
         ShowInfo("Defaults restored. Press Save to keep them.", "SystemFillColorCautionBackgroundBrush");
     }
 
@@ -413,6 +415,7 @@ public partial class MainWindow : Window
         static int Number(string text) => int.TryParse(text.Trim(), out var n) ? n : -1;
         var incoming = _app.Config.Clone();
         incoming.ComboSeconds = Number(ComboSeconds.Text);
+        incoming.HoldSeconds = Number(HoldSeconds.Text);
         incoming.ComboMessages = _combos
             .Select(r => new ComboMessage { Boops = Number(r.Boops), Message = r.Message.Trim() })
             .ToList();
