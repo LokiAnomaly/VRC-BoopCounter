@@ -34,6 +34,9 @@ public sealed class BoopConfig
     /// <summary>The time within which boops count towards a combo.</summary>
     public int ComboSeconds { get; set; } = 10;
     public const int MinComboSeconds = 5, MaxComboSeconds = 120;
+    /// <summary>How long an active combo stays alive after the last boop (seconds). 0 or less disables expiration.</summary>
+    public int HoldSeconds { get; set; } = 15;
+    public const int MinHoldSeconds = 0, MaxHoldSeconds = 600;
     /// <summary>The highest number of boops reached wins.</summary>
     public List<ComboMessage> ComboMessages { get; set; } = ComboMessage.Defaults();
 
@@ -88,6 +91,8 @@ public sealed class BoopConfig
     {
         if (ComboSeconds is < MinComboSeconds or > MaxComboSeconds)
             errors.Add($"Combo time must be {MinComboSeconds}-{MaxComboSeconds} seconds.");
+        if (HoldSeconds is < MinHoldSeconds or > MaxHoldSeconds)
+            errors.Add($"Combo hold time must be {MinHoldSeconds}-{MaxHoldSeconds} seconds.");
         if (ComboMessages is null || ComboMessages.Any(r => r is null)) { errors.Add("The combo list is damaged."); return; }
         var seen = new HashSet<int>();
         foreach (var rule in ComboMessages)
@@ -128,6 +133,7 @@ public sealed class BoopConfig
         OverlayEveryBoop = other.OverlayEveryBoop; OverlaySpecial = other.OverlaySpecial;
         OverlayCombo = other.OverlayCombo;
         ComboSeconds = other.ComboSeconds;
+        HoldSeconds = other.HoldSeconds;
         ComboMessages = other.ComboMessages.Select(r => new ComboMessage { Boops = r.Boops, Message = r.Message }).ToList();
         SpecialNumbers = other.SpecialNumbers.Select(r => new SpecialNumber { Ending = r.Ending, Message = r.Message }).ToList();
     }
