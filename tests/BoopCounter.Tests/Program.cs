@@ -381,7 +381,7 @@ Test("Overlay: nothing unless turned on; special numbers and new combo levels on
     Eq(null, alerts.ForBoop(c, new BoopStats { DailyBoops = 69 }, 1), "off");
     c.XsOverlayEnabled = true;
     Eq(null, alerts.ForBoop(c, plain, 1), "ordinary boop");
-    Eq("Nice.", alerts.ForBoop(c, new BoopStats { DailyBoops = 69, LifetimeBoops = 70 }, 1)!.Title);
+    Eq("Today: 69   Total: 70\nNice.", alerts.ForBoop(c, new BoopStats { DailyBoops = 69, LifetimeBoops = 70 }, 1)!.Content);
     Eq("Boop combo x5!", alerts.ForBoop(c, plain, 5)!.Title);
     Eq(null, alerts.ForBoop(c, plain, 6), "same level");
     Eq("BOOP OVERLOAD x10!", alerts.ForBoop(c, plain, 10)!.Title);
@@ -445,6 +445,23 @@ Test("Overlay: OVR Toolkit messages; only notable boops reach the wrist", () =>
 
     var c = new BoopConfig { OvrToolkitEnabled = true, OverlayEveryBoop = true };
     Eq(false, new OverlayAlerts().ForBoop(c, new BoopStats { DailyBoops = 3, LifetimeBoops = 3 }, 1)!.Notable);
+});
+
+Test("Combo and special message show together: combo on top, special at the bottom", () =>
+{
+    var stats = new BoopStats { DailyBoops = 69, LifetimeBoops = 70 };
+    Eq("TOP\nToday: 69\nTotal Boops: 70\nNice.", ChatboxFormatter.Format(stats, true, topLine: "TOP"));
+
+    // Too long: the counts text gives way, not the messages.
+    var text = ChatboxFormatter.Format(stats, true, topLine: "TOP", template: new string('a', 144));
+    True(text.Length == 144 && text.StartsWith("TOP\n") && text.EndsWith("\nNice."), "both kept");
+
+    var c = new BoopConfig { ShowComboMessages = true, XsOverlayEnabled = true };
+    var alerts = new OverlayAlerts();
+    var both = alerts.ForBoop(c, stats, 5)!;
+    Eq("Boop combo x5!", both.Title);
+    Eq("Today: 69   Total: 70\nNice.", both.Content);
+    Eq("Boop combo x6!", alerts.ForBoop(c, stats, 6)!.Title, "running combo stays on a later special number");
 });
 
 Console.WriteLine($"\n{passed} passed, {failed} failed");

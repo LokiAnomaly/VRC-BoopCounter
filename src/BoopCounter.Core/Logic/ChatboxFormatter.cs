@@ -17,10 +17,22 @@ public static class ChatboxFormatter
             .Replace("{yesterday}", stats.YesterdaysDailyBoops.ToString(CultureInfo.InvariantCulture))
             .Replace("{best}", stats.DailyBoopWatermark.ToString(CultureInfo.InvariantCulture));
         // Today's count takes priority over the total.
-        if (showSpecial && (SpecialNote(stats.DailyBoops, rules) ?? SpecialNote(stats.LifetimeBoops, rules)) is { } note)
-            text += "\n" + note;
-        // On top, so that it is never what gets cut off.
-        if (topLine != null) text = topLine + "\n" + text;
+        var note = showSpecial ? SpecialNote(stats.DailyBoops, rules) ?? SpecialNote(stats.LifetimeBoops, rules) : null;
+        return Arrange(topLine, text, note);
+    }
+
+    /// <summary>
+    /// Combo on top, the counts, the special message at the bottom. If that is too long for the chatbox,
+    /// the counts text is shortened, so that both messages stay.
+    /// </summary>
+    private static string Arrange(string? top, string counts, string? bottom)
+    {
+        var above = top == null ? "" : top + "\n";
+        var below = bottom == null ? "" : "\n" + bottom;
+        var room = BoopConfig.ChatboxLimit - above.Length - below.Length;
+        if (counts.Length > room && room > 0) counts = counts[..room].TrimEnd();
+        var text = above + counts + below;
+        // Only two very long messages together still do not fit.
         return text.Length <= BoopConfig.ChatboxLimit ? text : text[..BoopConfig.ChatboxLimit];
     }
 

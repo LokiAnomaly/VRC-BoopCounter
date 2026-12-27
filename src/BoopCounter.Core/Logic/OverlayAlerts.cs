@@ -19,15 +19,16 @@ public sealed class OverlayAlerts
         _announced = level == 0 ? 0 : Math.Max(level, _announced);
 
         if (!config.XsOverlayEnabled && !config.OvrToolkitEnabled) return null;
-        var combo = config.OverlayCombo && newLevel ? ChatboxFormatter.ComboLine(comboCount, config.ComboMessages) : null;
         var special = config.OverlaySpecial && config.ShowSpecialNumberMessages
             ? ChatboxFormatter.SpecialNote(stats.DailyBoops, config.SpecialNumbers)
               ?? ChatboxFormatter.SpecialNote(stats.LifetimeBoops, config.SpecialNumbers)
             : null;
-        if (combo == null && special == null && !config.OverlayEveryBoop) return null;
+        if (!(config.OverlayCombo && newLevel) && special == null && !config.OverlayEveryBoop) return null;
 
-        var counts = $"Today: {stats.DailyBoops}   Total: {stats.LifetimeBoops}";
-        var content = combo != null && special != null ? special + "\n" + counts : counts;
-        return new OverlayNotification(combo ?? special ?? "Boop!", content, combo != null || special != null);
+        // Laid out like the chatbox: a running combo on top, then the counts, then the special message.
+        var combo = config.OverlayCombo && level > 0 ? ChatboxFormatter.ComboLine(comboCount, config.ComboMessages) : null;
+        var content = $"Today: {stats.DailyBoops}   Total: {stats.LifetimeBoops}";
+        if (special != null) content += "\n" + special;
+        return new OverlayNotification(combo ?? "Boop!", content, combo != null || special != null);
     }
 }
