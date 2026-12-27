@@ -328,11 +328,14 @@ Test("Combo: counts only boops inside the time window", () =>
 {
     var time = new ManualTime();
     var combo = new ComboTracker(time);
-    for (var i = 0; i < 5; i++) { combo.Register(); time.Seconds += 3; } // at 0, 3, 6, 9, 12; now 15
-    Eq(3, combo.Count(10), "last 10 s");
-    Eq(5, combo.Count(30), "last 30 s");
+    var cfg = new BoopConfig { ComboSeconds = 10, HoldSeconds = 0 };
+    for (var i = 0; i < 5; i++) { combo.Register(cfg); time.Seconds += 3; } // at 0, 3, 6, 9, 12; now 15
+    Eq(5, combo.GetActiveCombo(cfg)?.Count ?? 0, "running combo before hold expiry");
+
+    cfg = new BoopConfig { ComboSeconds = 10, HoldSeconds = 15 };
+    Eq(5, combo.GetActiveCombo(cfg)?.Count ?? 0, "still held at 15 s");
     time.Seconds += 200;
-    Eq(0, combo.Count(120), "all old");
+    Eq(0, combo.GetActiveCombo(cfg)?.Count ?? 0, "expired after hold time");
 });
 
 Test("Combo: the highest reached message goes on top", () =>
