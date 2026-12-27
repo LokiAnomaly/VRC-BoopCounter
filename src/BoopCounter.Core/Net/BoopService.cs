@@ -91,11 +91,12 @@ public sealed class BoopService : IAsyncDisposable
         if (!rising) return;
 
         var stats = _tracker.Register();
-        _combo.Register();
+        var comboState = _combo.Register(_config);
+        int comboCount = comboState?.Count ?? 0;
         _statsStore.Save(stats);
         _log($"Boop! today={stats.DailyBoops} total={stats.LifetimeBoops}");
         // Before the pause check: pausing the chat does not concern what only the wearer sees.
-        if (_alerts.ForBoop(_config, stats, _combo.Count(_config.ComboSeconds)) is { } alert) _notify?.Invoke(alert);
+        if (_alerts.ForBoop(_config, stats, comboCount) is { } alert) _notify?.Invoke(alert);
         if (_paused) return;
         SendCurrent();
     }
@@ -104,10 +105,11 @@ public sealed class BoopService : IAsyncDisposable
     public void SendCurrent()
     {
         _tracker.RollOverIfNeeded();
+        int comboCount = _combo.GetActiveCombo(_config)?.Count ?? 0;
         SendChat(ChatboxFormatter.Format(_tracker.Stats, _config.ShowSpecialNumberMessages, _config.SpecialNumbers,
             _config.ChatboxTemplate,
             _config.ShowComboMessages
-                ? ChatboxFormatter.ComboLine(_combo.Count(_config.ComboSeconds), _config.ComboMessages)
+                ? ChatboxFormatter.ComboLine(comboCount, _config.ComboMessages)
                 : null));
         ScheduleHide();
     }
