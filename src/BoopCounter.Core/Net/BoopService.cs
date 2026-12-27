@@ -94,7 +94,8 @@ public sealed class BoopService : IAsyncDisposable
     public void SendCurrent()
     {
         _tracker.RollOverIfNeeded();
-        SendChat(ChatboxFormatter.Format(_tracker.Stats, _config.ShowSpecialNumberMessages, _config.SpecialNumbers));
+        SendChat(ChatboxFormatter.Format(_tracker.Stats, _config.ShowSpecialNumberMessages, _config.SpecialNumbers,
+            _config.ChatboxTemplate));
         ScheduleHide();
     }
 

@@ -14,6 +14,15 @@ public sealed class BoopConfig
     public bool ShowSpecialNumberMessages { get; set; } = true;
     public int SecondsToHideTheMessageBoxIn { get; set; } = 4;
 
+    public bool MinimizeToTray { get; set; } = true;
+
+    public const string DefaultChatboxTemplate = "Today: {today}\nTotal Boops: {total}";
+    /// <summary>Chatbox text. {today}, {total}, {yesterday} and {best} are replaced by the counts.</summary>
+    public string ChatboxTemplate { get; set; } = DefaultChatboxTemplate;
+
+    /// <summary>VRChat's chatbox limit.</summary>
+    public const int ChatboxLimit = 144;
+
     public const int MaxMessageLength = 100;
     /// <summary>Checked in order; the first match wins. Absent from older files, so the defaults apply.</summary>
     public List<SpecialNumber> SpecialNumbers { get; set; } = SpecialNumber.Defaults();
@@ -33,6 +42,8 @@ public sealed class BoopConfig
         if (ResetDailyBoopsAt is < 0 or > 23) errors.Add("Daily reset hour must be 0-23.");
         if (SecondsToHideTheMessageBoxIn is < 1 or > 120) errors.Add("Hide-after seconds must be 1-120.");
         if (string.IsNullOrWhiteSpace(BoopParameter) || BoopParameter.Contains('/')) errors.Add("Boop parameter must be a plain parameter name (no slashes).");
+        if (string.IsNullOrWhiteSpace(ChatboxTemplate)) errors.Add("The chatbox text cannot be empty.");
+        else if (ChatboxTemplate.Length > ChatboxLimit) errors.Add($"The chatbox text is longer than {ChatboxLimit} characters.");
         ValidateSpecialNumbers(errors);
         return errors;
     }
@@ -72,6 +83,8 @@ public sealed class BoopConfig
         ShowSpecialNumberMessages = other.ShowSpecialNumberMessages;
         SecondsToHideTheMessageBoxIn = other.SecondsToHideTheMessageBoxIn;
         BoopParameter = other.BoopParameter;
+        MinimizeToTray = other.MinimizeToTray;
+        ChatboxTemplate = other.ChatboxTemplate;
         SpecialNumbers = other.SpecialNumbers.Select(r => new SpecialNumber { Ending = r.Ending, Message = r.Message }).ToList();
     }
 }

@@ -64,11 +64,42 @@ public sealed class BoopTracker
         // Only a rollover directly after the previous period counts as "yesterday".
         bool consecutive = _stats.LastResetTime >= boundary.AddDays(-1).ToUnixTimeSeconds();
         _stats.YesterdaysDailyBoops = consecutive ? _stats.DailyBoops : 0;
+        RecordFinishedDay();
         _stats.DailyBoops = 0;
         _stats.DailyResetUndo = null;
         _stats.LastResetTime = boundaryUnix;
         return true;
     }
+
+    public const int HistoryDaysKept = 400;
+
+    /// <summary>The last <paramref name="count"/> days, oldest first, ending with today. Days without boops are zero.</summary>
+    public IReadOnlyList<(DateOnly Date, long Boops)> RecentDays(int count)
+    {
+        RollOverIfNeeded();
+        var today = DateOf(_stats.LastResetTime);
+        return Enumerable.Range(0, count)
+            .Select(i => today.AddDays(i - count + 1))
+            .Select(date => (date, (_stats.History?.GetValueOrDefault(Key(date)) ?? 0) + (date == today ? CurrentDayTotal : 0)))
+            .ToList();
+    }
+
+    // A manual reset restarts the counter, but those boops still happened that day.
+    private long CurrentDayTotal => _stats.DailyBoops + (_stats.DailyResetUndo ?? 0);
+
+    private void RecordFinishedDay()
+    {
+        if (_stats.LastResetTime <= 0 || CurrentDayTotal <= 0) return;
+        var history = _stats.History ??= new();
+        var key = Key(DateOf(_stats.LastResetTime));
+        history[key] = history.GetValueOrDefault(key) + CurrentDayTotal; // a changed reset hour can end a date twice
+        while (history.Count > HistoryDaysKept) history.Remove(history.Keys.First());
+    }
+
+    private DateOnly DateOf(long unix) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeSeconds(unix), _zone).DateTime);
+
+    private static string Key(DateOnly date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
     private DateTimeOffset LatestBoundary()
     {

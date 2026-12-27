@@ -196,6 +196,31 @@ await TestAsync("App: send now, reset survives restart, avatar name and receiver
     True(!File.ReadAllText(statsPath).Contains("daily_reset_undo"), "key removed");
 });
 
+Test("History records finished days, including reset boops", () =>
+{
+    var day = new DateTimeOffset(2026, 12, 13, 10, 0, 0, TimeSpan.Zero);
+    var s = new BoopStats { DailyBoops = 5, LastResetTime = new DateTimeOffset(2026, 12, 13, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds() };
+    var t = Tracker(s, day);
+    t.ResetToday(); t.Register();
+    Eq(6L, t.RecentDays(30)[^1].Boops, "today so far");
+    var later = Tracker(s, day.AddDays(3));
+    Eq(6L, s.History!["2026-12-13"]);
+    var days = later.RecentDays(4);
+    Eq(new DateOnly(2026, 12, 13), days[0].Date); Eq(6L, days[0].Boops); Eq(0L, days[3].Boops);
+    var path = Path.Combine(Path.GetTempPath(), $"boops-{Guid.NewGuid():N}.json");
+    new JsonFileStore<BoopStats>(path).Save(s);
+    Eq(6L, new JsonFileStore<BoopStats>(path).Load().History!["2026-12-13"], "persisted");
+});
+Test("Custom chatbox text, length limit and older files", () =>
+{
+    var s = new BoopStats { DailyBoops = 3, LifetimeBoops = 100, YesterdaysDailyBoops = 4, DailyBoopWatermark = 9 };
+    Eq("3/100/4/9", ChatboxFormatter.Format(s, false, null, "{today}/{total}/{yesterday}/{best}"));
+    Eq(144, ChatboxFormatter.Format(new BoopStats { DailyBoops = 69 }, true, null, new string('x', 144)).Length);
+    Eq(1, new BoopConfig { ChatboxTemplate = " " }.Validate().Count, "empty");
+    var old = new JsonFileStore<BoopConfig>(Fx("boop_config.json")).Load();
+    Eq(BoopConfig.DefaultChatboxTemplate, old.ChatboxTemplate); True(old.Clone().MinimizeToTray, "default on");
+});
+
 // ---- End-to-end over real UDP ----
 await TestAsync("Loopback: boop edge -> counted once -> chatbox sent -> hidden after delay", async () =>
 {

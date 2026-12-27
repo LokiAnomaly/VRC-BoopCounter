@@ -8,13 +8,18 @@ public static class ChatboxFormatter
 {
     private static readonly IReadOnlyList<SpecialNumber> DefaultRules = SpecialNumber.Defaults();
 
-    public static string Format(BoopStats stats, bool showSpecial, IReadOnlyList<SpecialNumber>? rules = null)
+    public static string Format(BoopStats stats, bool showSpecial, IReadOnlyList<SpecialNumber>? rules = null,
+                                string? template = null)
     {
-        var text = $"Today: {stats.DailyBoops}\nTotal Boops: {stats.LifetimeBoops}";
+        var text = (template ?? BoopConfig.DefaultChatboxTemplate).Replace("\r\n", "\n")
+            .Replace("{today}", stats.DailyBoops.ToString(CultureInfo.InvariantCulture))
+            .Replace("{total}", stats.LifetimeBoops.ToString(CultureInfo.InvariantCulture))
+            .Replace("{yesterday}", stats.YesterdaysDailyBoops.ToString(CultureInfo.InvariantCulture))
+            .Replace("{best}", stats.DailyBoopWatermark.ToString(CultureInfo.InvariantCulture));
         // Today's count takes priority over the total.
         if (showSpecial && (SpecialNote(stats.DailyBoops, rules) ?? SpecialNote(stats.LifetimeBoops, rules)) is { } note)
             text += "\n" + note;
-        return text;
+        return text.Length <= BoopConfig.ChatboxLimit ? text : text[..BoopConfig.ChatboxLimit];
     }
 
     /// <summary>The message of the first rule whose digits the count ends with, or null.</summary>

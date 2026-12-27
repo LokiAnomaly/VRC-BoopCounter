@@ -17,6 +17,11 @@
             <TextBlock Style="{StaticResource Glyph}" Text="&#xE80F;" Margin="0,0,12,0"/><TextBlock Text="Counter"/>
           </StackPanel>
         </ListBoxItem>
+        <ListBoxItem Style="{StaticResource PageLink}" AutomationProperties.Name="History">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE9D2;" Margin="0,0,12,0"/><TextBlock Text="History"/>
+          </StackPanel>
+        </ListBoxItem>
         <ListBoxItem x:Name="SpecialLink" Style="{StaticResource PageLink}" AutomationProperties.Name="Special numbers"
                      Visibility="Collapsed">
           <StackPanel Orientation="Horizontal">
@@ -135,6 +140,35 @@
             </Border>
           </StackPanel>
 
+          <StackPanel x:Name="HistoryPage" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource PageTitle}" Text="History"/>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource Heading}" Text="Last 30 days"/>
+                <TextBlock x:Name="HistorySummary" Style="{StaticResource Note}" Margin="0,0,0,12"/>
+                <ItemsControl x:Name="Chart" Focusable="False">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Background="Transparent" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}">
+                        <Grid Height="180">
+                          <Border Height="{Binding Height}" Margin="1,0" VerticalAlignment="Bottom" CornerRadius="2,2,0,0"
+                                  Background="{DynamicResource AccentFillColorDefaultBrush}"/>
+                        </Grid>
+                        <Canvas Height="18">
+                          <TextBlock Style="{StaticResource Note}" TextWrapping="NoWrap" Text="{Binding Label}"/>
+                        </Canvas>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource Note}" Text="Days are recorded from this version on. Boops removed with Reset today are still included."/>
+          </StackPanel>
+
           <StackPanel x:Name="SpecialPage" Visibility="Collapsed">
             <TextBlock Style="{StaticResource PageTitle}" Text="Special numbers"/>
             <Border Style="{StaticResource Card}">
@@ -228,6 +262,20 @@
                   <TextBlock Style="{StaticResource Note}" Text="The parameter name only, without /avatar/parameters/."/>
                   <TextBox x:Name="BoopParameter" Margin="0,8,0,0" AutomationProperties.Name="Avatar boop parameter"/>
                 </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Heading}" Text="Chatbox text"/>
+                  <TextBlock Style="{StaticResource Note}" Text="Use {today}, {total}, {yesterday} and {best} for the counts."/>
+                  <TextBox x:Name="ChatText" Margin="0,8,0,0" AcceptsReturn="True" MinLines="2" MaxLines="6" MaxLength="144"
+                           TextWrapping="Wrap" TextChanged="OnTemplateChanged" AutomationProperties.Name="Chatbox text"/>
+                  <TextBlock Style="{StaticResource Note}" Margin="0,12,0,4" Text="Preview"/>
+                  <TextBlock x:Name="Preview" TextWrapping="Wrap"/>
+                  <Button HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnDefaultTemplate" Content="Restore default text"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <CheckBox x:Name="Tray" Content="Minimize to the notification area (tray)"/>
               </Border>
             <Button HorizontalAlignment="Left" MinWidth="120" Margin="0,8,0,0"
                     Style="{DynamicResource AccentButtonStyle}" Click="OnSave" Content="Save"/>

@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using BoopCounter.Logic;
 using BoopCounter.Models;
 
 namespace BoopCounter.Desktop;
@@ -14,6 +15,9 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<SpecialNumberRow> _rules = new();
     private AppController? _app;
     private Action? _confirmed;
+    private TrayIcon? _tray;
+    private WindowState _restoreState = WindowState.Normal;
+    private string _chartKey = "";
     private string _dataFolder = AppContext.BaseDirectory;
 
     public MainWindow()
@@ -24,7 +28,8 @@ public partial class MainWindow : Window
         VersionText.Text = $"Boop Counter {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
         Nav.SelectedIndex = 0;
         Loaded += OnLoaded;
-        Closed += async (_, _) => { _timer.Stop(); if (_app != null) await _app.DisposeAsync(); };
+        StateChanged += OnStateChanged;
+        Closed += async (_, _) => { _tray?.Dispose(); _timer.Stop(); if (_app != null) await _app.DisposeAsync(); };
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -58,6 +63,7 @@ public partial class MainWindow : Window
 
         _app.Logged += AddLog;
         _app.Failed += () => ShowInfo(_app.Error!, "SystemFillColorCriticalBackgroundBrush", retry: true);
+        _tray = new TrayIcon(this, "Boop Counter", RestoreWindow, TrayMenu);
         FillSettings(_app.Config);
         FillRules(_app.Config.SpecialNumbers);
         ShowSpecialState();
@@ -77,6 +83,8 @@ public partial class MainWindow : Window
             ShowInfo("Smoke test", "SystemFillColorSuccessBackgroundBrush");
             Ask("Smoke test", "Smoke test", "OK", () => { });
             UpdateLayout();
+            _tray.Show(); // exercises the shell calls; a build server may have no tray
+            _tray.Hide();
             Application.Current.Shutdown(_app.Error == null ? 0 : 1);
         }
     }
@@ -86,6 +94,65 @@ public partial class MainWindow : Window
         _log.Insert(0, $"{DateTime.Now:HH:mm:ss}  {message}");
         while (_log.Count > 100) _log.RemoveAt(_log.Count - 1);
     }
+
+    // ---- tray ----
+
+    private void OnStateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState != WindowState.Minimized) { _restoreState = WindowState; return; }
+        // Only hide once the icon is really there, otherwise the window could not be brought back.
+        if (_app?.Config.MinimizeToTray == true && _tray?.Show() == true) Hide();
+    }
+
+    private void RestoreWindow()
+    {
+        Show();
+        WindowState = _restoreState;
+        Activate();
+        _tray?.Hide();
+    }
+
+    private IReadOnlyList<TrayIcon.Item> TrayMenu() =>
+    [
+        new("Open Boop Counter", RestoreWindow),
+        new("Send to chatbox", () => _app?.SendCurrent()),
+        new(_app?.Paused == true ? "Resume chat" : "Pause chat", () => { _app?.SetPaused(!_app.Paused); Refresh(); }),
+        new("Exit", Close),
+    ];
+
+    // ---- history page ----
+
+    private void RefreshChart()
+    {
+        if (_app == null || HistoryPage.Visibility != Visibility.Visible) return;
+        var days = _app.Tracker.RecentDays(30);
+        var key = string.Join(",", days.Select(d => $"{d.Date.DayNumber}:{d.Boops}"));
+        if (key == _chartKey) return; // rebuilding would close an open tooltip
+        _chartKey = key;
+
+        var max = Math.Max(1, days.Max(d => d.Boops));
+        Chart.ItemsSource = days.Select((d, i) => new DayBar(
+            (days.Count - 1 - i) % 5 == 0 ? d.Date.Day.ToString() : "",
+            $"{d.Date:ddd d MMM}: {d.Boops:N0}",
+            d.Boops == 0 ? 0 : Math.Max(3, 180.0 * d.Boops / max))).ToList();
+
+        var active = days.Where(d => d.Boops > 0).ToList();
+        HistorySummary.Text = active.Count == 0 ? "No boops recorded yet."
+            : $"{active.Sum(d => d.Boops):N0} boops on {active.Count} days, {active.Average(d => d.Boops):N0} per day on average, most {max:N0}.";
+    }
+
+    // ---- chatbox text ----
+
+    private void OnTemplateChanged(object sender, TextChangedEventArgs e) => ShowPreview();
+
+    private void ShowPreview()
+    {
+        if (_app == null) return;
+        Preview.Text = ChatboxFormatter.Format(_app.Tracker.Stats, _app.Config.ShowSpecialNumberMessages,
+            _app.Config.SpecialNumbers, ChatText.Text);
+    }
+
+    private void OnDefaultTemplate(object sender, RoutedEventArgs e) => ChatText.Text = BoopConfig.DefaultChatboxTemplate;
 
     // ---- counter page ----
 
@@ -117,6 +184,8 @@ public partial class MainWindow : Window
         SendButton.IsEnabled = _app.Error == null;
         ResetButton.IsEnabled = s.DailyBoops > 0;
         UndoButton.IsEnabled = _app.Tracker.CanUndoReset;
+
+        RefreshChart();
 
         var avatar = _app.GetAvatarStatus();
         if (AvatarName.Text != avatar.Name) AvatarName.Text = avatar.Name;
@@ -204,6 +273,8 @@ public partial class MainWindow : Window
         ResetHour.Text = c.ResetDailyBoopsAt.ToString();
         HideAfter.Text = c.SecondsToHideTheMessageBoxIn.ToString();
         BoopParameter.Text = c.BoopParameter;
+        ChatText.Text = c.ChatboxTemplate;
+        Tray.IsChecked = c.MinimizeToTray;
     }
 
     private async void OnSave(object sender, RoutedEventArgs e)
@@ -219,6 +290,8 @@ public partial class MainWindow : Window
         incoming.ResetDailyBoopsAt = Number(ResetHour);
         incoming.SecondsToHideTheMessageBoxIn = Number(HideAfter);
         incoming.BoopParameter = BoopParameter.Text.Trim();
+        incoming.ChatboxTemplate = ChatText.Text.Replace("\r\n", "\n");
+        incoming.MinimizeToTray = Tray.IsChecked == true;
         await ApplyAsync(incoming, "Settings saved.");
     }
 
@@ -311,9 +384,11 @@ public partial class MainWindow : Window
 
     private void OnNavigate(object sender, SelectionChangedEventArgs e)
     {
-        UIElement[] pages = [CounterPage, SpecialPage, SettingsPage, ActivityPage, AboutPage];
+        UIElement[] pages = [CounterPage, HistoryPage, SpecialPage, SettingsPage, ActivityPage, AboutPage];
         for (var i = 0; i < pages.Length; i++)
             pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
+        RefreshChart();
+        ShowPreview();
     }
 
     private void OnOpenProject(object sender, RoutedEventArgs e) =>

@@ -29,6 +29,13 @@ Keep the app in a folder you can write to (not Program Files): it saves its file
   VRChat's OSC files under `%USERPROFILE%\AppData\LocalLow\VRChat\VRChat\OSC`. If you changed an avatar and the
   result looks outdated, reset the OSC config in VRChat.
 
+## History, chatbox text and tray
+
+- **History** charts the boops per day for the last 30 days. Days are kept in `boops.json` (up to 400).
+- **Settings > Chatbox text** changes the message; `{today}`, `{total}`, `{yesterday}` and `{best}` are replaced by the counts.
+- Minimizing hides the app in the notification area. Click the icon to reopen it, or right-click it for a menu.
+  This can be turned off in Settings. Closing the window quits.
+
 ## Special numbers
 
 Turn on **Special number messages** on the Counter page to show the **Special numbers** page. Each entry adds a

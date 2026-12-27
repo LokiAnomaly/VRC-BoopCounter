@@ -14,4 +14,7 @@ public sealed class BoopStats
     /// <summary>Boops removed by a manual reset today, kept so that it can be undone. Null if there is nothing to undo.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public long? DailyResetUndo { get; set; }
+
+    /// <summary>Boops of finished days, keyed by date (yyyy-MM-dd). Today is not included until it ends.</summary>
+    public SortedDictionary<string, long>? History { get; set; }
 }

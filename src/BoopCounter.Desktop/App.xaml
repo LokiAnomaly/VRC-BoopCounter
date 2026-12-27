@@ -49,8 +49,20 @@
         <Setter Property="Margin" Value="0,0,0,8"/>
       </Style>
 
+      <!-- WPF shows a focus visual for keyboard navigation only, never for mouse clicks -->
+      <Style x:Key="PageLinkFocus" TargetType="Control">
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="Control">
+              <Border CornerRadius="4" BorderThickness="2" BorderBrush="{DynamicResource TextFillColorPrimaryBrush}"/>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+
       <!-- Sidebar entry: soft fill on hover, accent bar when selected -->
       <Style x:Key="PageLink" TargetType="ListBoxItem">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PageLinkFocus}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
         <Setter Property="Height" Value="38"/>
         <Setter Property="Margin" Value="0,2"/>
@@ -71,10 +83,6 @@
                 <Trigger Property="IsSelected" Value="True">
                   <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                   <Setter TargetName="Marker" Property="Visibility" Value="Visible"/>
-                </Trigger>
-                <Trigger Property="IsKeyboardFocused" Value="True">
-                  <Setter TargetName="Back" Property="BorderThickness" Value="2"/>
-                  <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
                 </Trigger>
               </ControlTemplate.Triggers>
             </ControlTemplate>
