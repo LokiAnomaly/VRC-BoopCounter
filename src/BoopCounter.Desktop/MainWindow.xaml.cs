@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using BoopCounter.Logic;
 using BoopCounter.Models;
+using BoopCounter.Storage;
 
 namespace BoopCounter.Desktop;
 
@@ -19,6 +20,8 @@ public partial class MainWindow : Window
     private WindowState _restoreState = WindowState.Normal;
     private string _chartKey = "";
     private string _dataFolder = AppContext.BaseDirectory;
+    private readonly string _configPath = PathArg("--config", "boop_config.json");
+    private bool _startHidden;
 
     public MainWindow()
     {
@@ -30,21 +33,37 @@ public partial class MainWindow : Window
         Loaded += OnLoaded;
         StateChanged += OnStateChanged;
         Closed += async (_, _) => { _tray?.Dispose(); _timer.Stop(); if (_app != null) await _app.DisposeAsync(); };
+        _startHidden = !App.SmokeTest && (App.StartMinimized || ConfiguredToStartMinimized());
+        if (_startHidden)
+        {
+            // Set before the window is shown, so that it never flashes up.
+            WindowState = WindowState.Minimized;
+            ShowInTaskbar = false;
+        }
+    }
+
+    private static string PathArg(string name, string fallback)
+    {
+        var args = Environment.GetCommandLineArgs();
+        int i = Array.IndexOf(args, name);
+        return i >= 0 && i + 1 < args.Length
+            ? Path.GetFullPath(args[i + 1])
+            : Path.Combine(AppContext.BaseDirectory, fallback);
+    }
+
+    private bool ConfiguredToStartMinimized()
+    {
+        try { return new JsonFileStore<BoopConfig>(_configPath).Load().StartMinimized; }
+        catch (Exception e) when (e is IOException or System.Text.Json.JsonException or UnauthorizedAccessException)
+        {
+            return false; // loading reports the problem properly afterwards
+        }
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        // Usage: BoopCounter [--config boop_config.json] [--boops boops.json]
-        var args = Environment.GetCommandLineArgs();
-        string PathArg(string name, string fallback)
-        {
-            int i = Array.IndexOf(args, name);
-            return i >= 0 && i + 1 < args.Length
-                ? Path.GetFullPath(args[i + 1])
-                : Path.Combine(AppContext.BaseDirectory, fallback);
-        }
-
-        var config = PathArg("--config", "boop_config.json");
+        // Usage: BoopCounter [-minimized] [--config boop_config.json] [--boops boops.json]
+        var config = _configPath;
         var boops = PathArg("--boops", "boops.json");
         _dataFolder = Path.GetDirectoryName(boops)!;
         DataPath.Text = boops + "\n" + config;
@@ -71,6 +90,14 @@ public partial class MainWindow : Window
         _timer.Tick += (_, _) => Refresh();
         _timer.Start();
         Refresh();
+
+        if (_startHidden)
+        {
+            // A start-up error must be seen, so show the window then. Without a tray icon, stay in the taskbar.
+            if (_app.Error != null) WindowState = WindowState.Normal;
+            else if (_tray.Show()) Hide();
+            ShowInTaskbar = true;
+        }
 
         if (App.SmokeTest)
         {
@@ -275,6 +302,7 @@ public partial class MainWindow : Window
         BoopParameter.Text = c.BoopParameter;
         ChatText.Text = c.ChatboxTemplate;
         Tray.IsChecked = c.MinimizeToTray;
+        StartTray.IsChecked = c.StartMinimized;
     }
 
     private async void OnSave(object sender, RoutedEventArgs e)
@@ -292,6 +320,7 @@ public partial class MainWindow : Window
         incoming.BoopParameter = BoopParameter.Text.Trim();
         incoming.ChatboxTemplate = ChatText.Text.Replace("\r\n", "\n");
         incoming.MinimizeToTray = Tray.IsChecked == true;
+        incoming.StartMinimized = StartTray.IsChecked == true;
         await ApplyAsync(incoming, "Settings saved.");
     }
 

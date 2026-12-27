@@ -15,6 +15,8 @@ public sealed class BoopConfig
     public int SecondsToHideTheMessageBoxIn { get; set; } = 4;
 
     public bool MinimizeToTray { get; set; } = true;
+    /// <summary>Start in the notification area, without showing the window.</summary>
+    public bool StartMinimized { get; set; }
 
     public const string DefaultChatboxTemplate = "Today: {today}\nTotal Boops: {total}";
     /// <summary>Chatbox text. {today}, {total}, {yesterday} and {best} are replaced by the counts.</summary>
@@ -84,6 +86,7 @@ public sealed class BoopConfig
         SecondsToHideTheMessageBoxIn = other.SecondsToHideTheMessageBoxIn;
         BoopParameter = other.BoopParameter;
         MinimizeToTray = other.MinimizeToTray;
+        StartMinimized = other.StartMinimized;
         ChatboxTemplate = other.ChatboxTemplate;
         SpecialNumbers = other.SpecialNumbers.Select(r => new SpecialNumber { Ending = r.Ending, Message = r.Message }).ToList();
     }

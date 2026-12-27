@@ -275,7 +275,12 @@
                 </StackPanel>
               </Border>
               <Border Style="{StaticResource Card}">
-                <CheckBox x:Name="Tray" Content="Minimize to the notification area (tray)"/>
+                <StackPanel>
+                  <CheckBox x:Name="Tray" Content="Minimize to the notification area (tray)"/>
+                  <CheckBox x:Name="StartTray" Margin="0,8,0,0" Content="Start minimized to the notification area"/>
+                  <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" TextWrapping="Wrap"
+                             Text="To start minimized only when another program launches Boop Counter, pass -minimized as a launch option instead."/>
+                </StackPanel>
               </Border>
             <Button HorizontalAlignment="Left" MinWidth="120" Margin="0,8,0,0"
                     Style="{DynamicResource AccentButtonStyle}" Click="OnSave" Content="Save"/>

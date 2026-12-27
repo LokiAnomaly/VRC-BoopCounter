@@ -20,6 +20,10 @@ it contains no code from the original app.
 Keep the app in a folder you can write to (not Program Files): it saves its files next to itself.
 `--config <file>` and `--boops <file>` choose other locations.
 
+`-minimized` starts Boop Counter in the notification area. In VRCRouter, put `-minimized` in the Arguments field of
+the Boop Counter route. To always start that way, turn on **Settings > Start minimized to the notification area**.
+If counting cannot start (for example because the port is in use), the window is shown anyway.
+
 ## Counter page
 
 - **Send to chatbox** shows the current counts in VRChat, also while chat messages are paused.
