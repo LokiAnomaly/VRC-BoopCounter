@@ -1,32 +1,42 @@
-using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
-using System.Windows.Threading;
+using System.Runtime.InteropServices;
 
 namespace BoopCounter.Desktop;
 
-/// <summary>Counts boops with only a tray icon, until the window is wanted or the user quits.</summary>
+/// <summary>Runs counting with only the native tray icon until the user asks for the window.</summary>
 public static class TrayHost
 {
     public enum Result { Open, Exit, NoTray }
 
-    public static Result Run(AppController app, ObservableCollection<string> log)
+    public static Result Run(AppController app)
     {
-        var dispatcher = Dispatcher.CurrentDispatcher;
-        var frame = new DispatcherFrame();
+        var threadId = GetCurrentThreadId();
+        _ = PeekMessage(out _, IntPtr.Zero, 0, 0, 0); // create this thread's message queue
         var result = Result.Exit;
-        void Leave(Result why) { result = why; frame.Continue = false; }
+        var leaveRequested = 0;
+
+        void Leave(Result why)
+        {
+            if (Interlocked.Exchange(ref leaveRequested, 1) != 0) return;
+            result = why;
+            if (GetCurrentThreadId() == threadId) PostQuitMessage(0);
+            else if (!PostThreadMessage(threadId, 0x0012, UIntPtr.Zero, IntPtr.Zero))
+                Program.RecordLog(new Win32Exception(Marshal.GetLastWin32Error()).Message);
+        }
+
         void Open() => Leave(Result.Open);
-        // Stopping is asynchronous and finishes on this thread, so keep the dispatcher going until it has.
+
         async void Exit()
         {
-            await app.DisposeAsync();
+            try { await app.DisposeAsync(); }
+            catch (Exception e) { Fault(e); return; }
             Leave(Result.Exit);
         }
-        // There is no window to report a fault in, so open one.
-        void Fault(object sender, DispatcherUnhandledExceptionEventArgs e)
+
+        void Fault(Exception e)
         {
-            log.Insert(0, e.Exception.Message);
-            e.Handled = true;
+            Program.RecordLog(e.Message);
             Open();
         }
 
@@ -36,29 +46,83 @@ public static class TrayHost
             new("Send to chatbox", () => app.SendCurrent()),
             new(app.Paused ? "Resume chat" : "Pause chat", () => app.SetPaused(!app.Paused)),
             new("Exit", Exit),
-        ]);
+        ], Fault);
         if (!tray.Show()) return Result.NoTray;
 
-        // The window normally rolls the day over; do it here while there is none.
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        timer.Tick += (_, _) =>
+        var timer = SetTimer(IntPtr.Zero, UIntPtr.Zero, 5000, IntPtr.Zero);
+        if (timer == UIntPtr.Zero)
         {
-            try { app.RollOverIfNeeded(); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.Insert(0, "Could not save: " + e.Message); }
-        };
-        timer.Start();
+            Program.RecordLog(new Win32Exception(Marshal.GetLastWin32Error()).Message);
+            return Result.NoTray;
+        }
 
-        app.Failed += Open; // for example, the port is taken
-        dispatcher.UnhandledException += Fault;
-        dispatcher.BeginInvoke(async () =>
+        app.Failed += Open;
+        _ = StartAsync();
+        try
         {
-            await app.StartAsync();
-            Memory.TrimSoon(() => frame.Continue);
-        });
-        Dispatcher.PushFrame(frame);
-        dispatcher.UnhandledException -= Fault;
-        app.Failed -= Open;
-        timer.Stop();
+            while (true)
+            {
+                var status = GetMessage(out var message, IntPtr.Zero, 0, 0);
+                if (status == 0) break;
+                if (status < 0) throw new Win32Exception(Marshal.GetLastWin32Error());
+                if (message.Id == 0x0113 && message.HWnd == IntPtr.Zero)
+                {
+                    try { app.RollOverIfNeeded(); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        Program.RecordLog("Could not save: " + e.Message);
+                    }
+                    continue;
+                }
+
+                TranslateMessage(ref message);
+                DispatchMessage(ref message);
+            }
+        }
+        finally
+        {
+            app.Failed -= Open;
+            KillTimer(IntPtr.Zero, timer);
+        }
+
         return result;
+
+        async Task StartAsync()
+        {
+            try { await app.StartAsync(); }
+            catch (Exception e)
+            {
+                Program.RecordLog(e.Message);
+                Open();
+            }
+        }
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Message
+    {
+        public IntPtr HWnd;
+        public uint Id;
+        public UIntPtr WParam;
+        public IntPtr LParam;
+        public uint Time;
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll", EntryPoint = "PeekMessageW", SetLastError = true)]
+    private static extern bool PeekMessage(out Message message, IntPtr window, uint min, uint max, uint remove);
+    [DllImport("user32.dll", EntryPoint = "PostThreadMessageW", SetLastError = true)]
+    private static extern bool PostThreadMessage(uint threadId, uint message, UIntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern void PostQuitMessage(int exitCode);
+    [DllImport("user32.dll", EntryPoint = "GetMessageW", SetLastError = true)]
+    private static extern int GetMessage(out Message message, IntPtr window, uint min, uint max);
+    [DllImport("user32.dll")] private static extern bool TranslateMessage(ref Message message);
+    [DllImport("user32.dll", EntryPoint = "DispatchMessageW")]
+    private static extern IntPtr DispatchMessage(ref Message message);
+    [DllImport("user32.dll", EntryPoint = "SetTimer", SetLastError = true)]
+    private static extern UIntPtr SetTimer(IntPtr window, UIntPtr id, uint milliseconds, IntPtr callback);
+    [DllImport("user32.dll", EntryPoint = "KillTimer", SetLastError = true)]
+    private static extern bool KillTimer(IntPtr window, UIntPtr id);
 }

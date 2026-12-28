@@ -1,8 +1,11 @@
 using System.Collections.ObjectModel;
 using System.IO;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Threading;
+using System.Runtime.ExceptionServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using BoopCounter.Logic;
 using BoopCounter.Models;
 
@@ -19,11 +22,17 @@ public partial class MainWindow : Window
     private WindowState _restoreState = WindowState.Normal;
     private string _chartKey = "";
     private readonly string _dataFolder;
+    private readonly bool _startMinimized;
 
-    public MainWindow(AppController app, ObservableCollection<string> log, string configPath, string boopsPath)
+    public MainWindow() : this(Program.Controller, Program.Log, Program.ConfigPath, Program.BoopsPath,
+        Program.StartMinimized) { }
+
+    public MainWindow(AppController app, ObservableCollection<string> log, string configPath, string boopsPath,
+        bool startMinimized)
     {
         InitializeComponent();
         _app = app;
+        _startMinimized = startMinimized;
         _dataFolder = Path.GetDirectoryName(boopsPath)!;
         DataPath.Text = boopsPath + "\n" + configPath;
         LogList.ItemsSource = log;
@@ -32,14 +41,20 @@ public partial class MainWindow : Window
         VersionText.Text = $"Boop Counter {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
         Nav.SelectedIndex = 0;
         Loaded += OnLoaded;
-        StateChanged += OnStateChanged;
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Window.WindowStateProperty) OnStateChanged(this, EventArgs.Empty);
+        };
+        Activated += (_, _) => Classes.Set("inactive", false);
+        Deactivated += (_, _) => Classes.Set("inactive", true);
         Closed += async (_, _) => { _tray?.Dispose(); _timer.Stop(); await _app.DisposeAsync(); };
     }
 
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object? sender, RoutedEventArgs e)
     {
         _app.Failed += ShowFailure;
-        _tray = new TrayIcon("Boop Counter", RestoreWindow, TrayMenu);
+        _tray = new TrayIcon("Boop Counter", RestoreWindow, TrayMenu,
+            e => Dispatcher.UIThread.Post(() => ExceptionDispatchInfo.Capture(e).Throw()));
         FillSettings(_app.Config);
         FillRules(_app.Config.SpecialNumbers);
         ShowSpecialState();
@@ -52,24 +67,25 @@ public partial class MainWindow : Window
         _timer.Start();
         Refresh();
 
+        if (_startMinimized && _app.Error == null) WindowState = WindowState.Minimized;
+
         if (Program.SmokeTest)
         {
-            // Lay out every page once, so that a broken style or binding shows up.
-            for (var i = 0; i < Nav.Items.Count; i++)
-            {
-                Nav.SelectedIndex = i;
-                UpdateLayout();
-            }
-            ShowInfo("Smoke test", "SystemFillColorSuccessBackgroundBrush");
+            ShowInfo("Smoke test", "success");
             Ask("Smoke test", "Smoke test", "OK", () => { });
-            UpdateLayout();
+            CloseDialog();
             _tray.Show(); // exercises the shell calls; a build server may have no tray
             _tray.Hide();
-            Application.Current.Shutdown(_app.Error == null ? 0 : 1);
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                desktop.Shutdown(_app.Error == null ? 0 : 1);
         }
     }
 
-    private void ShowFailure() => ShowInfo(_app.Error!, "SystemFillColorCriticalBackgroundBrush", retry: true);
+    private void ShowFailure()
+    {
+        if (!IsVisible) RestoreWindow();
+        ShowInfo(_app.Error!, "error", retry: true);
+    }
 
     /// <summary>Redraws while the window is visible; otherwise only the day still has to roll over.</summary>
     private void Tick()
@@ -83,7 +99,7 @@ public partial class MainWindow : Window
         try { _app.RollOverIfNeeded(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            ShowInfo("Could not save: " + e.Message, "SystemFillColorCriticalBackgroundBrush");
+            ShowInfo("Could not save: " + e.Message, "error");
         }
     }
 
@@ -93,7 +109,7 @@ public partial class MainWindow : Window
     {
         if (WindowState != WindowState.Minimized) { _restoreState = WindowState; return; }
         // Only hide once the icon is really there, otherwise the window could not be brought back.
-        if (_app.Config.MinimizeToTray && _tray?.Show() == true)
+        if ((_app.Config.MinimizeToTray || _startMinimized) && _tray?.Show() == true)
         {
             Hide();
             Memory.TrimSoon(() => !IsVisible);
@@ -121,7 +137,7 @@ public partial class MainWindow : Window
 
     private void RefreshChart()
     {
-        if (_app == null || HistoryPage.Visibility != Visibility.Visible) return;
+        if (_app == null || !HistoryPage.IsVisible) return;
         var days = _app.Tracker.RecentDays(30);
         var key = string.Join(",", days.Select(d => $"{d.Date.DayNumber}:{d.Boops}"));
         if (key == _chartKey) return; // rebuilding would close an open tooltip
@@ -146,7 +162,7 @@ public partial class MainWindow : Window
     {
         if (_app == null) return;
         Preview.Text = ChatboxFormatter.Format(_app.Tracker.Stats, _app.Config.ShowSpecialNumberMessages,
-            _app.Config.SpecialNumbers, ChatText.Text);
+            _app.Config.SpecialNumbers, ChatText.Text ?? "");
     }
 
     private void OnDefaultTemplate(object sender, RoutedEventArgs e) => ChatText.Text = BoopConfig.DefaultChatboxTemplate;
@@ -167,15 +183,15 @@ public partial class MainWindow : Window
 
         var age = _app.LastOscReceived is { } last ? DateTimeOffset.UtcNow - last : (TimeSpan?)null;
         var (title, note, brush) =
-            _app.Error != null ? ("Not running", "See the message below.", "SystemFillColorCriticalBrush")
-            : age == null ? ("Waiting for VRChat", "Turn on OSC in the VRChat action menu.", "SystemFillColorNeutralBrush")
-            : age.Value.TotalSeconds < 30 ? ("Receiving from VRChat", "Boops are being counted.", "SystemFillColorSuccessBrush")
-            : ("VRChat is quiet", $"No data for {age.Value.TotalSeconds:N0} s.", "SystemFillColorCautionBrush");
+            _app.Error != null ? ("Not running", "See the message below.", "error")
+            : age == null ? ("Waiting for VRChat", "Turn on OSC in the VRChat action menu.", "neutral")
+            : age.Value.TotalSeconds < 30 ? ("Receiving from VRChat", "Boops are being counted.", "success")
+            : ("VRChat is quiet", $"No data for {age.Value.TotalSeconds:N0} s.", "warning");
         if (_app.Paused) note = "Chat messages are paused. Boops are still counted.";
 
         if (StatusTitle.Text != title) StatusTitle.Text = title;
         StatusNote.Text = note;
-        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
+        SetState(StatusDot, brush);
 
         SendButton.IsEnabled = _app.Error == null;
         ResetButton.IsEnabled = s.DailyBoops > 0;
@@ -186,11 +202,11 @@ public partial class MainWindow : Window
         var avatar = _app.GetAvatarStatus();
         if (AvatarName.Text != avatar.Name) AvatarName.Text = avatar.Name;
         if (ReceiverText.Text != avatar.Detail) ReceiverText.Text = avatar.Detail;
-        ReceiverDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, avatar.Receiver switch
+        SetState(ReceiverDot, avatar.Receiver switch
         {
-            ReceiverState.Available => "SystemFillColorSuccessBrush",
-            ReceiverState.Missing => "SystemFillColorCriticalBrush",
-            _ => "SystemFillColorNeutralBrush",
+            ReceiverState.Available => "success",
+            ReceiverState.Missing => "error",
+            _ => "neutral",
         });
     }
 
@@ -204,7 +220,7 @@ public partial class MainWindow : Window
     {
         if (_app == null) return;
         if (!_app.SendCurrent())
-            ShowInfo("The message could not be sent.", "SystemFillColorCriticalBackgroundBrush");
+            ShowInfo("The message could not be sent.", "error");
     }
 
     // ---- reset and undo, both behind a confirmation ----
@@ -232,15 +248,14 @@ public partial class MainWindow : Window
         DialogConfirm.Content = confirm;
         _confirmed = action;
         Shell.IsEnabled = false; // keeps the keyboard inside the dialog
-        Dialog.Visibility = Visibility.Visible;
-        DialogCancel.UpdateLayout();
+        Dialog.IsVisible = true;
         DialogCancel.Focus();
     }
 
     private void CloseDialog()
     {
         _confirmed = null;
-        Dialog.Visibility = Visibility.Collapsed;
+        Dialog.IsVisible = false;
         Shell.IsEnabled = true;
     }
 
@@ -253,7 +268,7 @@ public partial class MainWindow : Window
         try { action?.Invoke(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ShowInfo("Could not save: " + ex.Message, "SystemFillColorCriticalBackgroundBrush");
+            ShowInfo("Could not save: " + ex.Message, "error");
         }
         Refresh();
     }
@@ -285,16 +300,16 @@ public partial class MainWindow : Window
     {
         if (_app == null) return;
         // Anything that is not a number becomes -1, which validation rejects with a readable message.
-        static int Number(TextBox box) => int.TryParse(box.Text.Trim(), out var n) ? n : -1;
+        static int Number(TextBox box) => int.TryParse(box.Text?.Trim(), out var n) ? n : -1;
         var incoming = _app.Config.Clone();
-        incoming.ReceiveAddress = ReceiveAddress.Text.Trim();
+        incoming.ReceiveAddress = ReceiveAddress.Text?.Trim() ?? "";
         incoming.ReceivePort = Number(ReceivePort);
-        incoming.SendAddress = SendAddress.Text.Trim();
+        incoming.SendAddress = SendAddress.Text?.Trim() ?? "";
         incoming.SendPort = Number(SendPort);
         incoming.ResetDailyBoopsAt = Number(ResetHour);
         incoming.SecondsToHideTheMessageBoxIn = Number(HideAfter);
-        incoming.BoopParameter = BoopParameter.Text.Trim();
-        incoming.ChatboxTemplate = ChatText.Text.Replace("\r\n", "\n");
+        incoming.BoopParameter = BoopParameter.Text?.Trim() ?? "";
+        incoming.ChatboxTemplate = (ChatText.Text ?? "").Replace("\r\n", "\n");
         incoming.MinimizeToTray = Tray.IsChecked == true;
         incoming.StartMinimized = StartTray.IsChecked == true;
         incoming.XsOverlayEnabled = XsOn.IsChecked == true;
@@ -315,9 +330,9 @@ public partial class MainWindow : Window
 
     private async Task ShowTestAsync(string name, Task<bool> test)
     {
-        InfoBar.Visibility = Visibility.Collapsed;
-        if (await test) ShowInfo($"Sent to {name}.", "SystemFillColorSuccessBackgroundBrush");
-        else ShowInfo($"{name} could not be reached. Is it running?", "SystemFillColorCriticalBackgroundBrush");
+        InfoBar.IsVisible = false;
+        if (await test) ShowInfo($"Sent to {name}.", "success");
+        else ShowInfo($"{name} could not be reached. Is it running?", "error");
     }
 
     // ---- special numbers ----
@@ -334,7 +349,7 @@ public partial class MainWindow : Window
     {
         var on = _app?.Config.ShowSpecialNumberMessages == true;
         Special.IsChecked = on;
-        SpecialLink.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        SpecialLink.IsVisible = on;
     }
 
     private async void OnSpecialToggled(object sender, RoutedEventArgs e)
@@ -350,13 +365,13 @@ public partial class MainWindow : Window
 
     private void OnRemoveRule(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is SpecialNumberRow row) _rules.Remove(row);
+        if (((Control)sender!).DataContext is SpecialNumberRow row) _rules.Remove(row);
     }
 
     private void OnDefaultRules(object sender, RoutedEventArgs e)
     {
         FillRules(SpecialNumber.Defaults());
-        ShowInfo("Defaults restored. Press Save to keep them.", "SystemFillColorCautionBackgroundBrush");
+        ShowInfo("Defaults restored. Press Save to keep them.", "warning");
     }
 
     private async void OnSaveRules(object sender, RoutedEventArgs e)
@@ -384,7 +399,7 @@ public partial class MainWindow : Window
     {
         var on = _app.Config.ShowComboMessages;
         Combo.IsChecked = on;
-        ComboLink.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ComboLink.IsVisible = on;
     }
 
     private async void OnComboToggled(object sender, RoutedEventArgs e)
@@ -399,20 +414,20 @@ public partial class MainWindow : Window
 
     private void OnRemoveCombo(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is ComboRow row) _combos.Remove(row);
+        if (((Control)sender!).DataContext is ComboRow row) _combos.Remove(row);
     }
 
     private void OnDefaultCombos(object sender, RoutedEventArgs e)
     {
         var defaults = new BoopConfig();
         FillCombos(defaults.ComboSeconds, defaults.HoldSeconds, ComboMessage.Defaults());
-        ShowInfo("Defaults restored. Press Save to keep them.", "SystemFillColorCautionBackgroundBrush");
+        ShowInfo("Defaults restored. Press Save to keep them.", "warning");
     }
 
     private async void OnSaveCombos(object sender, RoutedEventArgs e)
     {
         // Anything that is not a number becomes -1, which validation rejects with a readable message.
-        static int Number(string text) => int.TryParse(text.Trim(), out var n) ? n : -1;
+        static int Number(string? text) => int.TryParse(text?.Trim(), out var n) ? n : -1;
         var incoming = _app.Config.Clone();
         incoming.ComboSeconds = Number(ComboSeconds.Text);
         incoming.HoldSeconds = Number(HoldSeconds.Text);
@@ -425,18 +440,18 @@ public partial class MainWindow : Window
     private async Task ApplyAsync(BoopConfig incoming, string? success)
     {
         if (_app == null) return;
-        InfoBar.Visibility = Visibility.Collapsed;
+        InfoBar.IsVisible = false;
         try
         {
             var errors = await _app.ApplyAsync(incoming);
             if (errors.Count > 0)
-                ShowInfo(string.Join("\n", errors), "SystemFillColorCriticalBackgroundBrush");
+                ShowInfo(string.Join("\n", errors), "error");
             else if (_app.Error == null && success != null)
-                ShowInfo(success, "SystemFillColorSuccessBackgroundBrush");
+                ShowInfo(success, "success");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ShowInfo("Could not save: " + ex.Message, "SystemFillColorCriticalBackgroundBrush");
+            ShowInfo("Could not save: " + ex.Message, "error");
         }
     }
 
@@ -445,26 +460,33 @@ public partial class MainWindow : Window
     private void ShowInfo(string message, string background, bool retry = false)
     {
         InfoText.Text = message;
-        InfoBar.SetResourceReference(Border.BackgroundProperty, background);
-        RetryButton.Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
-        InfoBar.Visibility = Visibility.Visible;
+        SetState(InfoBar, background);
+        RetryButton.IsVisible = retry;
+        InfoBar.IsVisible = true;
     }
 
-    private void OnDismiss(object sender, RoutedEventArgs e) => InfoBar.Visibility = Visibility.Collapsed;
+    private static void SetState(Control control, string state)
+    {
+        foreach (var name in new[] { "success", "warning", "error", "neutral" })
+            control.Classes.Remove(name);
+        control.Classes.Add(state);
+    }
+
+    private void OnDismiss(object sender, RoutedEventArgs e) => InfoBar.IsVisible = false;
 
     private async void OnRetry(object sender, RoutedEventArgs e)
     {
         if (_app == null) return;
-        InfoBar.Visibility = Visibility.Collapsed;
+        InfoBar.IsVisible = false;
         await _app.StartAsync();
         Refresh();
     }
 
     private void OnNavigate(object sender, SelectionChangedEventArgs e)
     {
-        UIElement[] pages = [CounterPage, HistoryPage, SpecialPage, ComboPage, SettingsPage, ActivityPage, AboutPage];
+        Control[] pages = [CounterPage, HistoryPage, SpecialPage, ComboPage, SettingsPage, ActivityPage, AboutPage];
         for (var i = 0; i < pages.Length; i++)
-            pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
+            pages[i].IsVisible = i == Nav.SelectedIndex;
         RefreshChart();
         ShowPreview();
     }

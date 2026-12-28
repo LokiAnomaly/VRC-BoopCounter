@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using System.Windows.Threading;
+using Avalonia.Threading;
 
 namespace BoopCounter.Desktop;
 

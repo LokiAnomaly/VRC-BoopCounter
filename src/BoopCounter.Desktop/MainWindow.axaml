@@ -1,8 +1,9 @@
 <Window x:Class="BoopCounter.Desktop.MainWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Boop Counter" Icon="app.ico" Width="860" Height="760" MinWidth="640" MinHeight="480"
-        WindowStartupLocation="CenterScreen" FontFamily="{StaticResource TextFont}" FontSize="14">
+        Title="Boop Counter" Icon="/app.ico" Width="860" Height="760" MinWidth="640" MinHeight="480"
+        TransparencyLevelHint="Mica" TransparencyBackgroundFallback="{DynamicResource WindowFallback}"
+        WindowStartupLocation="CenterScreen" FontSize="14">
   <Grid>
    <Grid x:Name="Shell">
     <Grid.ColumnDefinitions>
@@ -12,54 +13,54 @@
 
     <ListBox x:Name="Nav" Margin="4,8" BorderThickness="0" Background="Transparent"
              SelectionChanged="OnNavigate" AutomationProperties.Name="Pages">
-        <ListBoxItem Style="{StaticResource PageLink}" AutomationProperties.Name="Counter">
+        <ListBoxItem Classes="nav" AutomationProperties.Name="Counter">
           <StackPanel Orientation="Horizontal">
-            <TextBlock Style="{StaticResource Glyph}" Text="&#xE80F;" Margin="0,0,12,0"/><TextBlock Text="Counter"/>
+            <TextBlock Classes="glyph" Text="&#xE80F;" Margin="0,0,12,0"/><TextBlock Text="Counter"/>
           </StackPanel>
         </ListBoxItem>
-        <ListBoxItem Style="{StaticResource PageLink}" AutomationProperties.Name="History">
+        <ListBoxItem Classes="nav" AutomationProperties.Name="History">
           <StackPanel Orientation="Horizontal">
-            <TextBlock Style="{StaticResource Glyph}" Text="&#xE9D2;" Margin="0,0,12,0"/><TextBlock Text="History"/>
+            <TextBlock Classes="glyph" Text="&#xE9D2;" Margin="0,0,12,0"/><TextBlock Text="History"/>
           </StackPanel>
         </ListBoxItem>
-        <ListBoxItem x:Name="SpecialLink" Style="{StaticResource PageLink}" AutomationProperties.Name="Special numbers"
-                     Visibility="Collapsed">
+        <ListBoxItem x:Name="SpecialLink" Classes="nav" AutomationProperties.Name="Special numbers"
+                     IsVisible="False">
           <StackPanel Orientation="Horizontal">
-            <TextBlock Style="{StaticResource Glyph}" Text="&#xE734;" Margin="0,0,12,0"/><TextBlock Text="Special numbers"/>
+            <TextBlock Classes="glyph" Text="&#xE734;" Margin="0,0,12,0"/><TextBlock Text="Special numbers"/>
           </StackPanel>
         </ListBoxItem>
-        <ListBoxItem x:Name="ComboLink" Style="{StaticResource PageLink}" AutomationProperties.Name="Combos"
-                     Visibility="Collapsed">
+        <ListBoxItem x:Name="ComboLink" Classes="nav" AutomationProperties.Name="Combos"
+                     IsVisible="False">
           <StackPanel Orientation="Horizontal">
-            <TextBlock Style="{StaticResource Glyph}" Text="&#xE945;" Margin="0,0,12,0"/><TextBlock Text="Combos"/>
+            <TextBlock Classes="glyph" Text="&#xE945;" Margin="0,0,12,0"/><TextBlock Text="Combos"/>
           </StackPanel>
         </ListBoxItem>
-        <ListBoxItem Style="{StaticResource PageLink}" AutomationProperties.Name="Settings">
+        <ListBoxItem Classes="nav" AutomationProperties.Name="Settings">
           <StackPanel Orientation="Horizontal">
-            <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" Margin="0,0,12,0"/><TextBlock Text="Settings"/>
+            <TextBlock Classes="glyph" Text="&#xE713;" Margin="0,0,12,0"/><TextBlock Text="Settings"/>
           </StackPanel>
         </ListBoxItem>
-        <ListBoxItem Style="{StaticResource PageLink}" AutomationProperties.Name="Activity">
+        <ListBoxItem Classes="nav" AutomationProperties.Name="Activity">
           <StackPanel Orientation="Horizontal">
-            <TextBlock Style="{StaticResource Glyph}" Text="&#xE81C;" Margin="0,0,12,0"/><TextBlock Text="Activity"/>
+            <TextBlock Classes="glyph" Text="&#xE81C;" Margin="0,0,12,0"/><TextBlock Text="Activity"/>
           </StackPanel>
         </ListBoxItem>
-        <ListBoxItem Style="{StaticResource PageLink}" AutomationProperties.Name="About">
+        <ListBoxItem Classes="nav" AutomationProperties.Name="About">
           <StackPanel Orientation="Horizontal">
-            <TextBlock Style="{StaticResource Glyph}" Text="&#xE946;" Margin="0,0,12,0"/><TextBlock Text="About"/>
+            <TextBlock Classes="glyph" Text="&#xE946;" Margin="0,0,12,0"/><TextBlock Text="About"/>
           </StackPanel>
         </ListBoxItem>
     </ListBox>
 
     <DockPanel Grid.Column="1" Margin="24,16,24,16">
       <!-- Info bar for errors and confirmations -->
-      <Border x:Name="InfoBar" DockPanel.Dock="Bottom" CornerRadius="4" Padding="16,12" Margin="0,8,0,0"
-              BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-              Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive">
+      <Border x:Name="InfoBar" Classes="info" DockPanel.Dock="Bottom" CornerRadius="4" Padding="16,12" Margin="0,8,0,0"
+              BorderThickness="1" BorderBrush="{DynamicResource CardStroke}"
+              IsVisible="False" >
         <DockPanel>
           <Button DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnDismiss"
-                  AutomationProperties.Name="Dismiss" ToolTip="Dismiss">
-            <TextBlock Style="{StaticResource Glyph}" FontSize="12" Text="&#xE711;"/>
+                  AutomationProperties.Name="Dismiss" ToolTip.Tip="Dismiss">
+            <TextBlock Classes="glyph" FontSize="12" Text="&#xE711;"/>
           </Button>
           <Button x:Name="RetryButton" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,8,0"
                   Click="OnRetry" Content="Try again"/>
@@ -71,107 +72,107 @@
         <Grid MaxWidth="720" Margin="0,0,12,0">
 
           <StackPanel x:Name="CounterPage">
-            <TextBlock Style="{StaticResource PageTitle}" Text="Counter"/>
+            <TextBlock Classes="page-title" Text="Counter"/>
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,4,8">
+                <Border Grid.Column="0" Classes="card" Margin="0,0,4,8">
                   <StackPanel>
-                    <TextBlock Style="{StaticResource Note}" Text="Today"/>
+                    <TextBlock Classes="note" Text="Today"/>
                     <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
-                      <TextBlock x:Name="Daily" Style="{StaticResource Count}" Text="0" AutomationProperties.Name="Today"/>
+                      <TextBlock x:Name="Daily" Classes="count" Text="0" AutomationProperties.Name="Today"/>
                     </Viewbox>
                   </StackPanel>
                 </Border>
-                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="4,0,0,8">
+                <Border Grid.Column="1" Classes="card" Margin="4,0,0,8">
                   <StackPanel>
-                    <TextBlock Style="{StaticResource Note}" Text="Total boops"/>
+                    <TextBlock Classes="note" Text="Total boops"/>
                     <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
-                      <TextBlock x:Name="Lifetime" Style="{StaticResource Count}" Text="0" AutomationProperties.Name="Total boops"/>
+                      <TextBlock x:Name="Lifetime" Classes="count" Text="0" AutomationProperties.Name="Total boops"/>
                     </Viewbox>
                   </StackPanel>
                 </Border>
               </Grid>
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,4,8">
+                <Border Grid.Column="0" Classes="card" Margin="0,0,4,8">
                   <StackPanel>
-                    <TextBlock Style="{StaticResource Note}" Text="Yesterday"/>
+                    <TextBlock Classes="note" Text="Yesterday"/>
                     <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
-                      <TextBlock x:Name="Yesterday" Style="{StaticResource SmallCount}" Text="0" AutomationProperties.Name="Yesterday"/>
+                      <TextBlock x:Name="Yesterday" Classes="small-count" Text="0" AutomationProperties.Name="Yesterday"/>
                     </Viewbox>
                   </StackPanel>
                 </Border>
-                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="4,0,0,8">
+                <Border Grid.Column="1" Classes="card" Margin="4,0,0,8">
                   <StackPanel>
-                    <TextBlock Style="{StaticResource Note}" Text="Best day"/>
+                    <TextBlock Classes="note" Text="Best day"/>
                     <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
-                      <TextBlock x:Name="Best" Style="{StaticResource SmallCount}" Text="0" AutomationProperties.Name="Best day"/>
+                      <TextBlock x:Name="Best" Classes="small-count" Text="0" AutomationProperties.Name="Best day"/>
                     </Viewbox>
                   </StackPanel>
                 </Border>
               </Grid>
-            <Border Style="{StaticResource Card}">
+            <Border Classes="card">
               <DockPanel>
                 <Button x:Name="PauseButton" DockPanel.Dock="Right" MinWidth="120" VerticalAlignment="Center" Click="OnPause"/>
-                <Ellipse x:Name="StatusDot" Width="10" Height="10" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                <Ellipse x:Name="StatusDot" Classes="status neutral" Width="10" Height="10" Margin="0,0,12,0" VerticalAlignment="Center"/>
                 <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                  <TextBlock x:Name="StatusTitle" Style="{StaticResource Heading}"/>
-                  <TextBlock x:Name="StatusNote" Style="{StaticResource Note}"/>
+                  <TextBlock x:Name="StatusTitle" Classes="heading"/>
+                  <TextBlock x:Name="StatusNote" Classes="note"/>
                 </StackPanel>
               </DockPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Classes="card">
               <WrapPanel>
                 <Button x:Name="SendButton" Margin="0,0,8,0" Click="OnSendNow" Content="Send to chatbox"/>
                 <Button x:Name="ResetButton" Margin="0,0,8,0" Click="OnAskReset" Content="Reset today"/>
                 <Button x:Name="UndoButton" Click="OnAskUndo" Content="Undo reset"/>
               </WrapPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Classes="card">
               <StackPanel>
-                <TextBlock Style="{StaticResource Note}" Text="Avatar"/>
-                <TextBlock x:Name="AvatarName" Style="{StaticResource Heading}" Margin="0,0,0,8"/>
+                <TextBlock Classes="note" Text="Avatar"/>
+                <TextBlock x:Name="AvatarName" Classes="heading" Margin="0,0,0,8"/>
                 <DockPanel>
-                  <Ellipse x:Name="ReceiverDot" DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                  <Ellipse x:Name="ReceiverDot" Classes="status neutral" DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,12,0" VerticalAlignment="Center"/>
                   <TextBlock x:Name="ReceiverText" TextWrapping="Wrap"/>
                 </DockPanel>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Classes="card">
               <StackPanel>
                 <CheckBox x:Name="Special" Content="Special number messages" Click="OnSpecialToggled"/>
-                <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0"
+                <TextBlock Classes="note" Margin="0,4,0,0"
                            Text="Adds a message to the chatbox on certain counts. Edit them on the Special numbers page."/>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Classes="card">
               <StackPanel>
                 <CheckBox x:Name="Combo" Content="Combo messages" Click="OnComboToggled"/>
-                <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0"
+                <TextBlock Classes="note" Margin="0,4,0,0"
                            Text="Puts a line on top of the chatbox when boops come quickly. Edit it on the Combos page."/>
               </StackPanel>
             </Border>
           </StackPanel>
 
-          <StackPanel x:Name="HistoryPage" Visibility="Collapsed">
-            <TextBlock Style="{StaticResource PageTitle}" Text="History"/>
-            <Border Style="{StaticResource Card}">
+          <StackPanel x:Name="HistoryPage" IsVisible="False">
+            <TextBlock Classes="page-title" Text="History"/>
+            <Border Classes="card">
               <StackPanel>
-                <TextBlock Style="{StaticResource Heading}" Text="Last 30 days"/>
-                <TextBlock x:Name="HistorySummary" Style="{StaticResource Note}" Margin="0,0,0,12"/>
+                <TextBlock Classes="heading" Text="Last 30 days"/>
+                <TextBlock x:Name="HistorySummary" Classes="note" Margin="0,0,0,12"/>
                 <ItemsControl x:Name="Chart" Focusable="False">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <StackPanel Background="Transparent" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}">
+                      <StackPanel Background="Transparent" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}">
                         <Grid Height="180">
                           <Border Height="{Binding Height}" Margin="1,0" VerticalAlignment="Bottom" CornerRadius="2,2,0,0"
-                                  Background="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                  Background="{DynamicResource AccentFill}"/>
                         </Grid>
                         <Canvas Height="18">
-                          <TextBlock Style="{StaticResource Note}" TextWrapping="NoWrap" Text="{Binding Label}"/>
+                          <TextBlock Classes="note" TextWrapping="NoWrap" Text="{Binding Label}"/>
                         </Canvas>
                       </StackPanel>
                     </DataTemplate>
@@ -179,19 +180,19 @@
                 </ItemsControl>
               </StackPanel>
             </Border>
-            <TextBlock Style="{StaticResource Note}" Text="Days are recorded from this version on. Boops removed with Reset today are still included."/>
+            <TextBlock Classes="note" Text="Days are recorded from this version on. Boops removed with Reset today are still included."/>
           </StackPanel>
 
-          <StackPanel x:Name="SpecialPage" Visibility="Collapsed">
-            <TextBlock Style="{StaticResource PageTitle}" Text="Special numbers"/>
-            <Border Style="{StaticResource Card}">
+          <StackPanel x:Name="SpecialPage" IsVisible="False">
+            <TextBlock Classes="page-title" Text="Special numbers"/>
+            <Border Classes="card">
               <StackPanel>
-                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
+                <TextBlock Classes="note" Margin="0,0,0,8"
                            Text="A message is shown when today's count or the total ends with the number. Today's count is checked first. If several numbers match, the longest one wins, so the order does not matter."/>
                 <Grid Margin="0,0,0,4">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
-                  <TextBlock Style="{StaticResource Heading}" Text="Ends with"/>
-                  <TextBlock Grid.Column="1" Style="{StaticResource Heading}" Text="Message"/>
+                  <TextBlock Classes="heading" Text="Ends with"/>
+                  <TextBlock Grid.Column="1" Classes="heading" Text="Message"/>
                 </Grid>
                 <ItemsControl x:Name="Rules" Focusable="False">
                   <ItemsControl.ItemTemplate>
@@ -199,12 +200,12 @@
                       <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
                         <TextBox Margin="0,0,8,0" MaxLength="18" AutomationProperties.Name="Ends with"
-                                 Text="{Binding Ending, UpdateSourceTrigger=PropertyChanged}"/>
+                                 Text="{Binding Ending, }"/>
                         <TextBox Grid.Column="1" MaxLength="100" AutomationProperties.Name="Message"
-                                 Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Button Grid.Column="2" Margin="8,0,0,0" Click="OnRemoveRule" ToolTip="Remove"
+                                 Text="{Binding Message, }"/>
+                        <Button Grid.Column="2" Margin="8,0,0,0" Click="OnRemoveRule" ToolTip.Tip="Remove"
                                 AutomationProperties.Name="Remove">
-                          <TextBlock Style="{StaticResource Glyph}" FontSize="14" Text="&#xE74D;"/>
+                          <TextBlock Classes="glyph" FontSize="14" Text="&#xE74D;"/>
                         </Button>
                       </Grid>
                     </DataTemplate>
@@ -214,37 +215,37 @@
               </StackPanel>
             </Border>
             <WrapPanel Margin="0,8,0,0">
-              <Button MinWidth="120" Margin="0,0,8,0" Style="{DynamicResource AccentButtonStyle}" Click="OnSaveRules" Content="Save"/>
+              <Button MinWidth="120" Margin="0,0,8,0" Classes="accent" Click="OnSaveRules" Content="Save"/>
               <Button Click="OnDefaultRules" Content="Restore defaults"/>
             </WrapPanel>
           </StackPanel>
 
-          <StackPanel x:Name="ComboPage" Visibility="Collapsed">
-            <TextBlock Style="{StaticResource PageTitle}" Text="Combos"/>
-            <Border Style="{StaticResource Card}">
+          <StackPanel x:Name="ComboPage" IsVisible="False">
+            <TextBlock Classes="page-title" Text="Combos"/>
+            <Border Classes="card">
               <StackPanel>
-                <TextBlock Style="{StaticResource Heading}" Text="Time window in seconds"/>
-                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8" Text="Boops within this time count towards a combo (5 to 120)."/>
+                <TextBlock Classes="heading" Text="Time window in seconds"/>
+                <TextBlock Classes="note" Margin="0,0,0,8" Text="Boops within this time count towards a combo (5 to 120)."/>
                 <TextBox x:Name="ComboSeconds" Width="120" HorizontalAlignment="Left" MaxLength="3"
                          AutomationProperties.Name="Time window in seconds"/>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Classes="card">
               <StackPanel>
-                <TextBlock Style="{StaticResource Heading}" Text="Wait after the last boop (seconds)"/>
-                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8" Text="The combo stays active until this much time passes after the most recent boop (0 to 600; 0 never expires)."/>
+                <TextBlock Classes="heading" Text="Wait after the last boop (seconds)"/>
+                <TextBlock Classes="note" Margin="0,0,0,8" Text="The combo stays active until this much time passes after the most recent boop (0 to 600; 0 never expires)."/>
                 <TextBox x:Name="HoldSeconds" Width="120" HorizontalAlignment="Left" MaxLength="3"
                          AutomationProperties.Name="Wait after the last boop in seconds"/>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Classes="card">
               <StackPanel>
-                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
+                <TextBlock Classes="note" Margin="0,0,0,8"
                            Text="The message for the highest number reached is shown. {combo} is replaced by the number of boops in the time window."/>
                 <Grid Margin="0,0,0,4">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
-                  <TextBlock Style="{StaticResource Heading}" Text="Boops"/>
-                  <TextBlock Grid.Column="1" Style="{StaticResource Heading}" Text="Message"/>
+                  <TextBlock Classes="heading" Text="Boops"/>
+                  <TextBlock Grid.Column="1" Classes="heading" Text="Message"/>
                 </Grid>
                 <ItemsControl x:Name="Combos" Focusable="False">
                   <ItemsControl.ItemTemplate>
@@ -252,12 +253,12 @@
                       <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
                         <TextBox Margin="0,0,8,0" MaxLength="4" AutomationProperties.Name="Boops"
-                                 Text="{Binding Boops, UpdateSourceTrigger=PropertyChanged}"/>
+                                 Text="{Binding Boops, }"/>
                         <TextBox Grid.Column="1" MaxLength="100" AutomationProperties.Name="Message"
-                                 Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Button Grid.Column="2" Margin="8,0,0,0" Click="OnRemoveCombo" ToolTip="Remove"
+                                 Text="{Binding Message, }"/>
+                        <Button Grid.Column="2" Margin="8,0,0,0" Click="OnRemoveCombo" ToolTip.Tip="Remove"
                                 AutomationProperties.Name="Remove">
-                          <TextBlock Style="{StaticResource Glyph}" FontSize="14" Text="&#xE74D;"/>
+                          <TextBlock Classes="glyph" FontSize="14" Text="&#xE74D;"/>
                         </Button>
                       </Grid>
                     </DataTemplate>
@@ -267,147 +268,147 @@
               </StackPanel>
             </Border>
             <WrapPanel Margin="0,8,0,0">
-              <Button MinWidth="120" Margin="0,0,8,0" Style="{DynamicResource AccentButtonStyle}" Click="OnSaveCombos" Content="Save"/>
+              <Button MinWidth="120" Margin="0,0,8,0" Classes="accent" Click="OnSaveCombos" Content="Save"/>
               <Button Click="OnDefaultCombos" Content="Restore defaults"/>
             </WrapPanel>
           </StackPanel>
 
-          <StackPanel x:Name="SettingsPage" Visibility="Collapsed">
-            <TextBlock Style="{StaticResource PageTitle}" Text="Settings"/>
-              <Border Style="{StaticResource Card}">
+          <StackPanel x:Name="SettingsPage" IsVisible="False">
+            <TextBlock Classes="page-title" Text="Settings"/>
+              <Border Classes="card">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Heading}" Text="Receive from VRChat"/>
-                  <TextBlock Style="{StaticResource Note}" Text="OSC data coming from the game. Default 127.0.0.1, port 9002."/>
+                  <TextBlock Classes="heading" Text="Receive from VRChat"/>
+                  <TextBlock Classes="note" Text="OSC data coming from the game. Default 127.0.0.1, port 9002."/>
                   <Grid Margin="0,8,0,0">
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="140"/></Grid.ColumnDefinitions>
                     <StackPanel Margin="0,0,8,0">
-                      <TextBlock Style="{StaticResource Note}" Text="Address"/>
+                      <TextBlock Classes="note" Text="Address"/>
                       <TextBox x:Name="ReceiveAddress" Margin="0,4,0,0" AutomationProperties.Name="Receive address"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1">
-                      <TextBlock Style="{StaticResource Note}" Text="Port"/>
+                      <TextBlock Classes="note" Text="Port"/>
                       <TextBox x:Name="ReceivePort" Margin="0,4,0,0" AutomationProperties.Name="Receive port"/>
                     </StackPanel>
                   </Grid>
                 </StackPanel>
               </Border>
-              <Border Style="{StaticResource Card}">
+              <Border Classes="card">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Heading}" Text="Send to VRChat"/>
-                  <TextBlock Style="{StaticResource Note}" Text="Used for chatbox messages. Default 127.0.0.1, port 9000."/>
+                  <TextBlock Classes="heading" Text="Send to VRChat"/>
+                  <TextBlock Classes="note" Text="Used for chatbox messages. Default 127.0.0.1, port 9000."/>
                   <Grid Margin="0,8,0,0">
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="140"/></Grid.ColumnDefinitions>
                     <StackPanel Margin="0,0,8,0">
-                      <TextBlock Style="{StaticResource Note}" Text="Address"/>
+                      <TextBlock Classes="note" Text="Address"/>
                       <TextBox x:Name="SendAddress" Margin="0,4,0,0" AutomationProperties.Name="Send address"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1">
-                      <TextBlock Style="{StaticResource Note}" Text="Port"/>
+                      <TextBlock Classes="note" Text="Port"/>
                       <TextBox x:Name="SendPort" Margin="0,4,0,0" AutomationProperties.Name="Send port"/>
                     </StackPanel>
                   </Grid>
                 </StackPanel>
               </Border>
-              <Border Style="{StaticResource Card}">
+              <Border Classes="card">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Heading}" Text="Daily reset hour"/>
-                  <TextBlock Style="{StaticResource Note}" Text="Today's count starts over at this hour (0 to 23)."/>
+                  <TextBlock Classes="heading" Text="Daily reset hour"/>
+                  <TextBlock Classes="note" Text="Today's count starts over at this hour (0 to 23)."/>
                   <TextBox x:Name="ResetHour" Margin="0,8,0,0" AutomationProperties.Name="Daily reset hour"/>
                 </StackPanel>
               </Border>
-              <Border Style="{StaticResource Card}">
+              <Border Classes="card">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Heading}" Text="Hide chat box after (seconds)"/>
-                  <TextBlock Style="{StaticResource Note}" Text="1 to 120."/>
+                  <TextBlock Classes="heading" Text="Hide chat box after (seconds)"/>
+                  <TextBlock Classes="note" Text="1 to 120."/>
                   <TextBox x:Name="HideAfter" Margin="0,8,0,0" AutomationProperties.Name="Hide chat box after (seconds)"/>
                 </StackPanel>
               </Border>
-              <Border Style="{StaticResource Card}">
+              <Border Classes="card">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Heading}" Text="Avatar boop parameter"/>
-                  <TextBlock Style="{StaticResource Note}" Text="The parameter name only, without /avatar/parameters/."/>
+                  <TextBlock Classes="heading" Text="Avatar boop parameter"/>
+                  <TextBlock Classes="note" Text="The parameter name only, without /avatar/parameters/."/>
                   <TextBox x:Name="BoopParameter" Margin="0,8,0,0" AutomationProperties.Name="Avatar boop parameter"/>
                 </StackPanel>
               </Border>
-              <Border Style="{StaticResource Card}">
+              <Border Classes="card">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Heading}" Text="Chatbox text"/>
-                  <TextBlock Style="{StaticResource Note}" Text="Use {today}, {total}, {yesterday} and {best} for the counts."/>
+                  <TextBlock Classes="heading" Text="Chatbox text"/>
+                  <TextBlock Classes="note" Text="Use {today}, {total}, {yesterday} and {best} for the counts."/>
                   <TextBox x:Name="ChatText" Margin="0,8,0,0" AcceptsReturn="True" MinLines="2" MaxLines="6" MaxLength="144"
                            TextWrapping="Wrap" TextChanged="OnTemplateChanged" AutomationProperties.Name="Chatbox text"/>
-                  <TextBlock Style="{StaticResource Note}" Margin="0,12,0,4" Text="Preview"/>
+                  <TextBlock Classes="note" Margin="0,12,0,4" Text="Preview"/>
                   <TextBlock x:Name="Preview" TextWrapping="Wrap"/>
                   <Button HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnDefaultTemplate" Content="Restore default text"/>
                 </StackPanel>
               </Border>
-              <Border Style="{StaticResource Card}">
+              <Border Classes="card">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Heading}" Text="Headset notifications"/>
-                  <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8" TextWrapping="Wrap"
+                  <TextBlock Classes="heading" Text="Headset notifications"/>
+                  <TextBlock Classes="note" Margin="0,0,0,8" TextWrapping="Wrap"
                              Text="Pop-ups that only you see. The overlay program has to be running."/>
 
                   <CheckBox x:Name="XsOn" Content="XSOverlay"/>
-                  <StackPanel Margin="28,0,0,0" IsEnabled="{Binding IsChecked, ElementName=XsOn}">
+                  <StackPanel Margin="28,0,0,0" IsEnabled="{Binding #XsOn.IsChecked}">
                     <CheckBox x:Name="XsSound" Margin="0,8,0,0" Content="Play a sound"/>
                     <Button HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnTestXsOverlay" Content="Test XSOverlay"/>
                   </StackPanel>
 
                   <CheckBox x:Name="OvrOn" Margin="0,12,0,0" Content="OVR Toolkit"/>
-                  <StackPanel Margin="28,0,0,0" IsEnabled="{Binding IsChecked, ElementName=OvrOn}">
+                  <StackPanel Margin="28,0,0,0" IsEnabled="{Binding #OvrOn.IsChecked}">
                     <CheckBox x:Name="OvrWrist" Margin="0,8,0,0" Content="Also on the wrist (stays until you close it)"/>
                     <Button HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnTestOvrToolkit" Content="Test OVR Toolkit"/>
                   </StackPanel>
 
-                  <TextBlock Style="{StaticResource Heading}" Margin="0,16,0,0" Text="Notify me"/>
+                  <TextBlock Classes="heading" Margin="0,16,0,0" Text="Notify me"/>
                   <CheckBox x:Name="NotifySpecial" Margin="0,8,0,0" Content="On special numbers"/>
                   <CheckBox x:Name="NotifyCombo" Margin="0,8,0,0" Content="On a new combo level"/>
                   <CheckBox x:Name="NotifyEvery" Margin="0,8,0,0" Content="On every boop"/>
                 </StackPanel>
               </Border>
-              <Border Style="{StaticResource Card}">
+              <Border Classes="card">
                 <StackPanel>
                   <CheckBox x:Name="Tray" Content="Minimize to the notification area (tray)"/>
                   <CheckBox x:Name="StartTray" Margin="0,8,0,0" Content="Start minimized to the notification area"/>
-                  <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" TextWrapping="Wrap"
+                  <TextBlock Classes="note" Margin="0,8,0,0" TextWrapping="Wrap"
                              Text="To start minimized only when another program launches Boop Counter, pass -minimized as a launch option instead."/>
                 </StackPanel>
               </Border>
             <Button HorizontalAlignment="Left" MinWidth="120" Margin="0,8,0,0"
-                    Style="{DynamicResource AccentButtonStyle}" Click="OnSave" Content="Save"/>
+                    Classes="accent" Click="OnSave" Content="Save"/>
           </StackPanel>
 
-          <StackPanel x:Name="ActivityPage" Visibility="Collapsed">
-            <TextBlock Style="{StaticResource PageTitle}" Text="Activity"/>
+          <StackPanel x:Name="ActivityPage" IsVisible="False">
+            <TextBlock Classes="page-title" Text="Activity"/>
             <ListBox x:Name="LogList" Height="420" FontFamily="Cascadia Mono, Consolas" FontSize="12"
                      AutomationProperties.Name="Activity, newest first"/>
           </StackPanel>
 
-          <StackPanel x:Name="AboutPage" Visibility="Collapsed">
-            <TextBlock Style="{StaticResource PageTitle}" Text="About"/>
-            <Border Style="{StaticResource Card}">
+          <StackPanel x:Name="AboutPage" IsVisible="False">
+            <TextBlock Classes="page-title" Text="About"/>
+            <Border Classes="card">
               <StackPanel>
-                <TextBlock x:Name="VersionText" Style="{StaticResource Heading}"/>
-                <TextBlock Style="{StaticResource Note}" Text="Counts avatar boops from VRChat over OSC and shows totals in the chatbox."/>
+                <TextBlock x:Name="VersionText" Classes="heading"/>
+                <TextBlock Classes="note" Text="Counts avatar boops from VRChat over OSC and shows totals in the chatbox."/>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Classes="card">
               <StackPanel>
-                <TextBlock Style="{StaticResource Heading}" Text="Made by Loki &#x394;&#x2207;&#x2206; (LokiAnomaly)"/>
-                <TextBlock Style="{StaticResource Note}" Text="Copyright © 2026 LokiAnomaly. Open source under GPL-3.0-or-later, without any warranty. Not affiliated with VRChat."/>
+                <TextBlock Classes="heading" Text="Made by Loki &#x394;&#x2207;&#x2206; (LokiAnomaly)"/>
+                <TextBlock Classes="note" Text="Copyright © 2026 LokiAnomaly. Open source under GPL-3.0-or-later, without any warranty. Not affiliated with VRChat."/>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Classes="card">
               <StackPanel>
-                <TextBlock Style="{StaticResource Heading}" Text="Project"/>
-                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8" Text="Source code, releases and issue tracker"/>
-                <Button HorizontalAlignment="Left" Style="{DynamicResource AccentButtonStyle}" Click="OnOpenProject"
+                <TextBlock Classes="heading" Text="Project"/>
+                <TextBlock Classes="note" Margin="0,0,0,8" Text="Source code, releases and issue tracker"/>
+                <Button HorizontalAlignment="Left" Classes="accent" Click="OnOpenProject"
                         AutomationProperties.Name="Open the project on GitHub" Content="github.com/LokiAnomaly/VRC-BoopCounter"/>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Classes="card">
               <StackPanel>
-                <TextBlock Style="{StaticResource Heading}" Text="Data files"/>
-                <TextBlock x:Name="DataPath" Style="{StaticResource Note}" Margin="0,0,0,8"/>
+                <TextBlock Classes="heading" Text="Data files"/>
+                <TextBlock x:Name="DataPath" Classes="note" Margin="0,0,0,8"/>
                 <Button HorizontalAlignment="Left" Click="OnOpenData" Content="Open folder"/>
               </StackPanel>
             </Border>
@@ -418,16 +419,16 @@
    </Grid>
 
     <!-- Confirmation dialog -->
-    <Grid x:Name="Dialog" Visibility="Collapsed" Background="{DynamicResource SmokeFillColorDefaultBrush}">
+    <Grid x:Name="Dialog" IsVisible="False" Background="{DynamicResource DialogScrim}">
       <Border MaxWidth="440" Margin="24" VerticalAlignment="Center" CornerRadius="8" Padding="24"
-              Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-              BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1">
+              Background="{DynamicResource DialogFill}"
+              BorderBrush="{DynamicResource DialogStroke}" BorderThickness="1">
         <StackPanel>
-          <TextBlock x:Name="DialogTitle" FontFamily="{StaticResource HeadingFont}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock x:Name="DialogTitle" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
           <TextBlock x:Name="DialogText" TextWrapping="Wrap" Margin="0,12,0,0"/>
           <UniformGrid Columns="2" Margin="0,24,0,0">
             <Button x:Name="DialogConfirm" Margin="0,0,4,0" HorizontalAlignment="Stretch" Click="OnDialogConfirm"
-                    Style="{DynamicResource AccentButtonStyle}"/>
+                    Classes="accent"/>
             <Button x:Name="DialogCancel" Margin="4,0,0,0" HorizontalAlignment="Stretch" Click="OnDialogCancel"
                     Content="Cancel" IsCancel="True"/>
           </UniformGrid>
