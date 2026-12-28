@@ -45,6 +45,8 @@ public partial class MainWindow : Window
         {
             if (e.Property == Window.WindowStateProperty) OnStateChanged(this, EventArgs.Empty);
         };
+        Activated += (_, _) => Classes.Set("inactive", false);
+        Deactivated += (_, _) => Classes.Set("inactive", true);
         Closed += async (_, _) => { _tray?.Dispose(); _timer.Stop(); await _app.DisposeAsync(); };
     }
 

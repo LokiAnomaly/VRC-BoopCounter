@@ -6,6 +6,7 @@
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="WindowFallback" Color="#F3F3F3"/>
           <SolidColorBrush x:Key="CardFill" Color="#B3FFFFFF"/>
           <SolidColorBrush x:Key="CardStroke" Color="#1F000000"/>
           <SolidColorBrush x:Key="NavHover" Color="#14000000"/>
@@ -23,6 +24,7 @@
           <SolidColorBrush x:Key="NeutralDot" Color="#797775"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="WindowFallback" Color="#202020"/>
           <SolidColorBrush x:Key="CardFill" Color="#0DFFFFFF"/>
           <SolidColorBrush x:Key="CardStroke" Color="#26FFFFFF"/>
           <SolidColorBrush x:Key="NavHover" Color="#14FFFFFF"/>
@@ -44,6 +46,12 @@
   </Application.Resources>
   <Application.Styles>
     <Fluent2Theme/>
+    <Style Selector="Window">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Window.inactive">
+      <Setter Property="Background" Value="{DynamicResource WindowFallback}"/>
+    </Style>
     <Style Selector="TextBlock">
       <Setter Property="TextWrapping" Value="Wrap"/>
       <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
