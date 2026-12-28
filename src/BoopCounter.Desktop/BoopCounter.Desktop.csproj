@@ -2,20 +2,20 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>$(TargetFramework)-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
     <RollForward>LatestMajor</RollForward>
     <AssemblyName>BoopCounter</AssemblyName>
     <StartupObject>BoopCounter.Desktop.Program</StartupObject>
-    <!-- Less memory while it sits in the tray. -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <RootNamespace>BoopCounter.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <!-- WPF still marks the Fluent ThemeMode API as experimental. -->
-    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\BoopCounter.Core\BoopCounter.Core.csproj" />
-    <Resource Include="app.ico" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.1" />
+    <AvaloniaResource Include="app.ico" />
   </ItemGroup>
 </Project>

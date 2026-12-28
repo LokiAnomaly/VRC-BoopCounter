@@ -22,9 +22,9 @@ Keep the app in a folder you can write to (not Program Files): it saves its file
 
 `-minimized` starts Boop Counter in the notification area. In VRCRouter, put `-minimized` in the Arguments field of
 the Boop Counter route. To always start that way, turn on **Settings > Start minimized to the notification area**.
-When started minimized, the window parts are not loaded until you open the window, which keeps memory use down.
-Once opened, they stay loaded until you exit. If counting cannot start (for example
-because the port is in use), the window is shown anyway.
+When started minimized, Avalonia window parts are not loaded until you open the window, which keeps memory use down.
+Once opened, they stay loaded until you exit. If counting cannot start (for example because the port is in use),
+the window is shown anyway.
 
 ## Counter page
 
@@ -82,7 +82,7 @@ Pushing a tag such as `v1.0.0` also creates a release with both zips:
 ## Layout
 
     src/BoopCounter.Core       OSC codec, counting, JSON storage, UDP service (no UI)
-    src/BoopCounter.Desktop    WPF app
+    src/BoopCounter.Desktop    Avalonia app
     tests/BoopCounter.Tests    dependency-free tests: dotnet run --project tests/BoopCounter.Tests
 
 ## License
