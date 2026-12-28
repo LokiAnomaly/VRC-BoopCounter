@@ -17,9 +17,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\BoopCounter.Core\BoopCounter.Core.csproj" />
-    <PackageReference Include="Avalonia" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.1" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.2" />
     <AvaloniaResource Include="app.ico" />
   </ItemGroup>
 </Project>
