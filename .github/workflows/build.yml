@@ -60,11 +60,6 @@ jobs:
           }
           finally { if (-not $p.HasExited) { $p.Kill() } }
 
-      - name: Include the license
-        run: |
-          Copy-Item LICENSE out/standalone
-          Copy-Item LICENSE out/small
-
       - uses: actions/upload-artifact@v7
         with:
           name: BoopCounter

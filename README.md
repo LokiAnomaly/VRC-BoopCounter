@@ -93,4 +93,5 @@ Project page: <https://github.com/LokiAnomaly/VRC-BoopCounter>
 
 This program is free software: you can redistribute it and/or modify it under the terms of the
 GNU General Public License, version 3 or (at your option) any later version. It is distributed
-without any warranty. See [LICENSE](LICENSE). Not affiliated with VRChat.
+without any warranty. See [LICENSE](LICENSE). Licenses of the bundled components are in
+[THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). Not affiliated with VRChat.

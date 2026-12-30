@@ -74,6 +74,9 @@ public partial class MainWindow : Window
             ShowInfo("Smoke test", "success");
             Ask("Smoke test", "Smoke test", "OK", () => { });
             CloseDialog();
+            Licenses.IsExpanded = true; // lays out the About page and its license text
+            Nav.SelectedIndex = 6;
+            UpdateLayout();
             _tray.Show(); // exercises the shell calls; a build server may have no tray
             _tray.Hide();
             if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -489,6 +492,15 @@ public partial class MainWindow : Window
             pages[i].IsVisible = i == Nav.SelectedIndex;
         RefreshChart();
         ShowPreview();
+        if (AboutPage.IsVisible && LicenseText.ItemsSource == null)
+            LicenseText.ItemsSource = $"Notices\n\n{ReadText("NOTICE.txt")}\n\n{ReadText("LICENSE")}\n\n{ReadText("THIRD-PARTY-LICENSES.txt")}"
+                .ReplaceLineEndings("\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    private static string ReadText(string name)
+    {
+        using var reader = new StreamReader(typeof(MainWindow).Assembly.GetManifestResourceStream(name)!);
+        return reader.ReadToEnd();
     }
 
     private void OnOpenProject(object sender, RoutedEventArgs e) =>

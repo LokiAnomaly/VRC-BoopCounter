@@ -1,0 +1,5 @@
+Boop Counter
+Copyright (C) 2026 Loki Δ∇∆ (LokiAnomaly) - https://github.com/LokiAnomaly/VRC-BoopCounter
+Licensed under the GNU General Public License, version 3 or (at your option) any later version. See the license text below.
+
+This is a clean-room rewrite, written from VRChat's public OSC protocol and the JSON file formats; it contains no code from the original app.
